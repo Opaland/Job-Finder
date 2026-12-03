@@ -53,7 +53,7 @@ if not exist "backend\venv\Scripts\python.exe" (
 
 :deps
 echo [INSTALL] Verification des dependances Python...
-backend\venv\Scripts\python -m pip install -q --disable-pip-version-check -r backend\requirements.txt
+backend\venv\Scripts\python -m pip install -q --disable-pip-version-check --require-hashes -r backend\requirements-lock.txt
 if errorlevel 1 (
     echo.
     echo [ERREUR] L'installation des dependances Python a echoue ^(voir message ci-dessus^).

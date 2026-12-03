@@ -18,6 +18,11 @@ python -m app.cli sources --brut        # + fige les réponses dans data/diagnos
 npm run dev                             # dev avec proxy /api -> :8000
 npm run build                           # build servi par FastAPI (frontend/dist)
 VITE_DEMO=1 npx vite build --base=/Job-Finder/demo/ --outDir=dist-demo   # build démo Pages
+
+# Régénérer le verrou des dépendances Python après avoir changé requirements.txt
+# (CI, Dockerfile, installer-linux.sh et start.bat installent depuis ce verrou)
+pip install pip-tools
+pip-compile --generate-hashes --output-file=backend/requirements-lock.txt backend/requirements.txt
 ```
 
 `start.bat` (racine) fait l'installation complète sous Windows ; `scan.bat` est fait pour le
@@ -133,10 +138,16 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
 
 ## Déploiement / CI
 
-- `.github/workflows/ci.yml` — pytest + build frontend à chaque push.
+- `.github/workflows/ci.yml` — pytest + build frontend à chaque push. Installe le backend
+  depuis `backend/requirements-lock.txt` (`pip install --require-hashes`) : versions et
+  empreintes figées, pas celles du jour d'une borne basse (issue #56). Régénérer ce verrou
+  après tout changement de `requirements.txt` (commande dans la section Commandes
+  ci-dessus) ; le frontend a toujours son `package-lock.json`, installé par `npm ci`.
 - `.github/workflows/pages.yml` — construit accueil (`site/`) + démo et pousse sur la branche
   `gh-pages` (ne pas utiliser actions/deploy-pages : le token n'a pas les droits d'activation).
   Site : https://opaland.github.io/Job-Finder/
+- `.github/dependabot.yml` — pip hebdomadaire (backend), npm hebdomadaire groupé en une PR
+  (frontend), docker hebdomadaire (images de base du `Dockerfile`), github-actions mensuel.
 
 ## Conventions
 

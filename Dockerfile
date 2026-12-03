@@ -29,9 +29,11 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 # Dépendances Python d'abord : cette couche est réutilisée tant que
-# requirements.txt ne change pas (reconstructions rapides).
-COPY backend/requirements.txt backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
+# requirements-lock.txt ne change pas (reconstructions rapides). Versions et
+# empreintes figées par requirements-lock.txt (voir CLAUDE.md) : la même
+# image aujourd'hui et demain, pas la version du jour d'une borne basse.
+COPY backend/requirements-lock.txt backend/requirements-lock.txt
+RUN pip install --no-cache-dir --require-hashes -r backend/requirements-lock.txt
 
 RUN if [ "$AVEC_IA" = "1" ]; then \
       apt-get update && apt-get install -y --no-install-recommends nodejs npm ca-certificates && \

@@ -44,7 +44,7 @@ if [ ! -x "$RACINE/backend/venv/bin/python" ]; then
 fi
 echo "-- Dépendances Python"
 "$RACINE/backend/venv/bin/python" -m pip install -q --upgrade pip
-"$RACINE/backend/venv/bin/python" -m pip install -q -r "$RACINE/backend/requirements.txt"
+"$RACINE/backend/venv/bin/python" -m pip install -q --require-hashes -r "$RACINE/backend/requirements-lock.txt"
 
 # --- 3. Interface ------------------------------------------------------------
 echo "-- Construction de l'interface (quelques minutes sur un Raspberry Pi)"

@@ -1,0 +1,37 @@
+version: 2
+updates:
+  # Backend Python : requirements-lock.txt (voir CLAUDE.md pour la régénérer).
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dette"
+
+  # Frontend : une seule PR groupée (évite une avalanche de PR npm séparées).
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    groups:
+      web:
+        patterns:
+          - "*"
+    labels:
+      - "dette"
+
+  # Images de base (Dockerfile) : node:22-alpine et la base Python.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dette"
+
+  # Actions GitHub (ci.yml, pages.yml).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    labels:
+      - "dette"
