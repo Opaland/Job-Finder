@@ -7,7 +7,7 @@
 # Construction avec l'IA locale embarquée (facultatif, voir README §9) :
 #   AVEC_IA=1 docker compose build      (même commande que le README §9)
 
-FROM node:22-alpine AS interface
+FROM node:26-alpine AS interface
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
