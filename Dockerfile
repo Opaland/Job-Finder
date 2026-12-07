@@ -15,7 +15,7 @@ COPY frontend/ ./
 RUN npm run build
 
 
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 # 0 (défaut) : score par règles uniquement, aucune dépendance IA.
 # 1 : embarque la CLI Claude Code pour les lettres, fiches d'entretien et
