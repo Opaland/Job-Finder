@@ -19,10 +19,14 @@ npm run dev                             # dev avec proxy /api -> :8000
 npm run build                           # build servi par FastAPI (frontend/dist)
 VITE_DEMO=1 npx vite build --base=/Job-Finder/demo/ --outDir=dist-demo   # build démo Pages
 
-# Régénérer le verrou des dépendances Python après avoir changé requirements.txt
-# (CI, Dockerfile, installer-linux.sh et start.bat installent depuis ce verrou)
+# Régénérer les verrous Python après avoir changé requirements*.txt — toujours
+# avec Python 3.11 (comme la CI et l'image Docker), sinon les empreintes divergent.
+# requirements.txt = dépendances de l'appli (Dockerfile, installer-linux.sh, start.bat).
+# requirements-dev.txt = + pytest, pour lancer les tests (CI uniquement ; jamais
+# dans l'appli déployée, voir issue #57).
 pip install pip-tools
 pip-compile --generate-hashes --output-file=backend/requirements-lock.txt backend/requirements.txt
+pip-compile --generate-hashes --output-file=backend/requirements-dev-lock.txt backend/requirements-dev.txt
 ```
 
 `start.bat` (racine) fait l'installation complète sous Windows ; `scan.bat` est fait pour le
@@ -139,10 +143,13 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
 ## Déploiement / CI
 
 - `.github/workflows/ci.yml` — pytest + build frontend à chaque push. Installe le backend
-  depuis `backend/requirements-lock.txt` (`pip install --require-hashes`) : versions et
-  empreintes figées, pas celles du jour d'une borne basse (issue #56). Régénérer ce verrou
-  après tout changement de `requirements.txt` (commande dans la section Commandes
-  ci-dessus) ; le frontend a toujours son `package-lock.json`, installé par `npm ci`.
+  depuis `backend/requirements-dev-lock.txt` (`pip install --require-hashes`) : versions et
+  empreintes figées, pas celles du jour d'une borne basse (issue #56) ; ce verrou inclut
+  pytest, absent de `requirements-lock.txt` (celui de l'appli déployée — Dockerfile,
+  installer-linux.sh, start.bat — qui n'a aucune raison d'embarquer un framework de test,
+  issue #57). Régénérer les deux verrous après tout changement de `requirements*.txt`
+  (commandes dans la section Commandes ci-dessus) ; le frontend a toujours son
+  `package-lock.json`, installé par `npm ci`.
 - `.github/workflows/pages.yml` — construit accueil (`site/`) + démo et pousse sur la branche
   `gh-pages` (ne pas utiliser actions/deploy-pages : le token n'a pas les droits d'activation).
   Site : https://opaland.github.io/Job-Finder/

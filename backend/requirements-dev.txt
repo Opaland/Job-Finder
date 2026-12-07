@@ -1,0 +1,6 @@
+# Dépendances supplémentaires pour lancer les tests (pytest) — jamais dans
+# l'image Docker ni les installations Raspberry Pi/Windows, qui n'exécutent
+# que l'application (issue #57, revue du 03/12). Pour lancer les tests en
+# local : pip install --require-hashes -r requirements-dev-lock.txt
+-r requirements.txt
+pytest>=8.2
