@@ -160,6 +160,7 @@ La suite de tests fait la même vérification, en plus strict et sans rien à li
 
 ```bash
 cd backend
+python -m pip install --require-hashes -r requirements-dev-lock.txt   # une seule fois : installe pytest
 python -m pytest tests/test_sources_reelles.py -q -rs
 ```
 
@@ -234,7 +235,10 @@ Job-Finder/
 └── .claude/                    Règles, hooks et skills pour Claude Code
 ```
 
-Lancer les tests : `cd backend && venv\Scripts\python -m pytest tests/ -q`
+Lancer les tests (pytest n'est pas installé par `start.bat` — dépendance de dev
+uniquement, voir CLAUDE.md) : `cd backend && venv\Scripts\python -m pip install
+--require-hashes -r requirements-dev-lock.txt` une première fois, puis
+`venv\Scripts\python -m pytest tests/ -q`
 Mode développement interface : `cd frontend && npm run dev` (proxy vers le backend sur :8000).
 
 ## 8. Garde-fous qualité (scripts)

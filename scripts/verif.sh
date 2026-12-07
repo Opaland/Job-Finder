@@ -26,6 +26,12 @@ echo "-- Syntaxe backend (compileall)"
 "$PY" -m compileall -q "$RACINE/backend/app" || { echo "ÉCHEC : erreur de syntaxe dans backend/app." >&2; exit 1; }
 
 echo "-- Tests backend (pytest)"
+if ! "$PY" -c "import pytest" >/dev/null 2>&1; then
+  echo "ÉCHEC : pytest n'est pas installé (dépendance de dev, absente de requirements.txt" >&2
+  echo "depuis la séparation prod/dev — issue #57). Installe-le une fois :" >&2
+  echo "  $PY -m pip install --require-hashes -r \"$RACINE/backend/requirements-dev-lock.txt\"" >&2
+  exit 1
+fi
 (cd "$RACINE/backend" && "$PY" -m pytest tests/ -q -rs) || { echo "ÉCHEC : des tests backend sont rouges." >&2; exit 1; }
 
 if [ $RAPIDE = 1 ]; then

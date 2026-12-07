@@ -19,6 +19,13 @@ echo -- Syntaxe backend
 if errorlevel 1 goto echec
 
 echo -- Tests backend (pytest)
+"%PY%" -c "import pytest" >nul 2>nul
+if errorlevel 1 (
+    echo ECHEC : pytest n'est pas installe ^(dependance de dev, absente de
+    echo requirements.txt depuis la separation prod/dev - issue #57^). Installe-le :
+    echo   %PY% -m pip install --require-hashes -r backend\requirements-dev-lock.txt
+    goto echec
+)
 pushd backend
 "%PY%" -m pytest tests\ -q -rs
 if errorlevel 1 ( popd & goto echec )
