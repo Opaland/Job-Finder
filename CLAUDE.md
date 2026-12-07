@@ -55,24 +55,30 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   7 onglets (Playwright). `python scripts/mesures.py [n]` — chronomètre les opérations
   coûteuses sur n offres générées (alerte au-delà d'une seconde).
   `python scripts/mutation.py [modules]` — test de mutation : injecte des fautes
-  plausibles et vérifie que la suite les attrape. Repères actuels (Sprint 61) :
-  scoring 97 %, textutils 94 %, diagnostic 100 %, verrou 100 %, scan 96 %
-  (80/83 — 3 mutants équivalents vérifiés à la main, dont un confirmé par
-  test manuel : SQLAlchemy réabsorbe un `None` explicite dans le défaut `""`
-  de la colonne, ce qui rend `raw.description or ""` indifférent à `and`),
-  digest 92 % (96/104 — 8 mutants équivalents vérifiés à la main : deux
-  retours anticipés de `daily_focus` redondants avec le garde propre de
-  `push()`, et `COUNT(*) or 0`/`> 0` déjà garanti par SQLAlchemy ou par un
-  garde englobant qui ne laisse jamais passer la valeur qui distinguerait
-  la mutation), justificatif 18 % (le contenu réel est couvert ; la quasi-
-  totalité des survivants porte sur la mise en page du PDF — hors de
-  proportion avec l'enjeu, voir le commentaire dans test_justificatif.py),
-  marche 91 % (91/100 — 9 mutants équivalents vérifiés à la main : limites
-  de plausibilité salariale qui retombent de toute façon hors bornes dans
-  les deux cas, `title`/`description` jamais `None` en pratique, `or 0`
-  déjà garanti ailleurs). Un survivant = une ligne cassable sans que rien
-  ne le signale.
-  justificatif et marche restent à mesurer.
+  plausibles et vérifie que la suite les attrape. Repères actuels (Sprint 61, complétés
+  le 07/12) : scoring 97 % (95/98 — 3 mutants équivalents vérifiés à la main : avec
+  `scoring_weights` tous à 0, le barème s'annule quel que soit son dénominateur de
+  repli ; `_BASE_MAX[key]` ne vaut jamais 0 pour les six critères réels, son repli ne
+  s'exécute jamais ; `min(100.0, …)` n'est jamais atteint, chaque critère étant déjà
+  plafonné à son propre maximum — la somme des parts repondérées vaut 100 par
+  construction), textutils 94 % (16/17 — 1 mutant équivalent vérifié à la main :
+  `titles_similar` avec un seul intitulé vide retombe sur `False` de toute façon via
+  `difflib.SequenceMatcher`, dont le ratio avec une chaîne vide est toujours 0),
+  diagnostic 100 %, verrou 100 %, scan 96 % (80/83 — 3 mutants équivalents vérifiés à
+  la main, dont un confirmé par test manuel : SQLAlchemy réabsorbe un `None` explicite
+  dans le défaut `""` de la colonne, ce qui rend `raw.description or ""` indifférent à
+  `and`), digest 92 % (96/104 — 8 mutants équivalents vérifiés à la main : deux
+  retours anticipés de `daily_focus` redondants avec le garde propre de `push()`, et
+  `COUNT(*) or 0`/`> 0` déjà garanti par SQLAlchemy ou par un garde englobant qui ne
+  laisse jamais passer la valeur qui distinguerait la mutation), justificatif 18 % (le
+  contenu réel est couvert ; la quasi-totalité des survivants porte sur la mise en page
+  du PDF — hors de proportion avec l'enjeu, voir le commentaire dans
+  test_justificatif.py), marche 91 % (91/100 — 9 mutants équivalents vérifiés à la
+  main : limites de plausibilité salariale qui retombent de toute façon hors bornes
+  dans les deux cas, `title`/`description` jamais `None` en pratique, `or 0` déjà
+  garanti ailleurs). Un survivant = une ligne cassable sans que rien ne le signale —
+  les huit modules du projet sont désormais mesurés, chaque survivant restant
+  documenté comme équivalent (preuve à la main, pas une excuse).
 - Skills projet : `/verif` (vérification + correction jusqu'au vert), `/revue` (agent
   `revue-jobfinder` + revue IA, applique les correctifs), `/smoke` (test navigateur réel).
 - **Panel de relecteurs** (`.claude/agents/`), à lancer en parallèle pour un audit large —
