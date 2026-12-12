@@ -186,11 +186,10 @@ Le digest est envoyé chaque matin après le scan (si le SMTP est configuré). A
 
 - **Application ouverte** : le scan tourne tout seul à l'heure choisie (Profil & CV → « Heure du scan
   quotidien », 07:30 par défaut) puis met à jour le tableau de bord et envoie l'email.
-- **Application fermée** : planifie `scan.bat` dans le **Planificateur de tâches Windows**
-  (Créer une tâche de base → Quotidien → 07:30 → Démarrer un programme → `C:\...\Job-Finder\scan.bat`).
-  Le scan et l'email fonctionnent alors même sans interface ouverte.
-- Pour lancer l'application automatiquement au démarrage de Windows : mets un raccourci vers `start.bat`
-  dans le dossier `shell:startup`.
+- **Recommandé, même si l'application reste ouverte en journée** : `installer-tache-quotidienne.bat`
+  (détails § 9.1) plutôt qu'un simple raccourci `start.bat` dans `shell:startup` — seule la tâche
+  planifiée Windows survit à un redémarrage non surveillé (mise à jour Windows la nuit, session non
+  rouverte) ; un `start.bat` qui n'a jamais été relancé ne peut rien scanner, sans laisser aucune trace.
 - **Les deux à la fois, c'est sans risque** : un verrou de fichier (`data/scan.lock`) empêche
   l'application et la tâche planifiée de scanner en même temps. Le second arrivé s'arrête
   proprement — la tâche planifiée affiche « Scan ignoré », l'interface un message d'attente.
