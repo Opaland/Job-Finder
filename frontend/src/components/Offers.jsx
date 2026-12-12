@@ -97,8 +97,10 @@ export default function Offers({ scanning }) {
     const seuil = Number(rejectSeuil)
     if (!seuil) return
     if (!window.confirm(
-      `Rejeter (statut « Fermée ») toutes les offres sous score ${seuil} correspondant aux filtres `
-      + `actuels (statut, source, entreprise, recherche) ? Action irréversible depuis cet écran.`
+      `Rejeter (statut « Fermée ») les offres jamais triées (nouvelle / vue / à postuler) sous `
+      + `score ${seuil}, parmi celles correspondant aux filtres actuels (statut, source, entreprise, `
+      + `recherche, en ligne). Les candidatures déjà engagées (postulée, relancée, entretien) ne `
+      + `sont jamais fermées par cet outil. Action irréversible depuis cet écran.`
     )) return
     setRejecting(true)
     try {
@@ -366,7 +368,9 @@ export default function Offers({ scanning }) {
               </label>
               <button
                 className={`fav ${offer.favorite ? 'active' : ''}`}
-                title="Favori"
+                title={offer.favorite ? 'Retirer des favoris' : 'Mettre en favori'}
+                aria-label={offer.favorite ? 'Retirer des favoris' : 'Mettre en favori'}
+                aria-pressed={offer.favorite}
                 onClick={() => toggleFavorite(offer)}
               >★</button>
               <div style={{ marginTop: 6 }}>
