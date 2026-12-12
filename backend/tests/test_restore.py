@@ -111,17 +111,34 @@ def test_les_copies_de_securite_ne_s_accumulent_pas(env, tmp_path):
 def test_restauration_refusee_pendant_un_scan_en_cours(env, tmp_path, monkeypatch):
     """Seul garde-fou contre l'écrasement de la base pendant qu'un scan y écrit.
 
-    Vérifié par mutation lors de l'audit : neutraliser cette condition laissait
-    passer la restauration (200) sans qu'aucun des autres tests de ce fichier
-    ne le remarque.
+    Le scan qui écrit peut tourner dans un AUTRE processus (tâche planifiée) :
+    on tient réellement le verrou de fichier inter-processus (`verrou_scan`),
+    pas un état mémoire du seul processus web (qui ne verrait jamais ce cas),
+    pour reproduire fidèlement la panne visée. Verrou isolé dans tmp_path, pas
+    dans data/. Vérifié par mutation lors de l'audit : neutraliser cette
+    condition laissait passer la restauration (200) sans qu'aucun des autres
+    tests de ce fichier ne le remarque.
     """
-    monkeypatch.setattr("app.routers.stats.scan_status", lambda: {"running": True})
+    import functools
+
+    from app.services.verrou import _essayer_de_verrouiller, verrou_scan as reel_verrou_scan
+
+    chemin_verrou = tmp_path / "scan.lock"
+    monkeypatch.setattr(
+        "app.routers.stats.verrou_scan", functools.partial(reel_verrou_scan, chemin_verrou)
+    )
+
     sauvegarde = tmp_path / "sauvegarde.db"
     _make_backup(sauvegarde, offers=1)
-
     avant = env["path"].read_bytes()
-    reponse = env["client"].post("/api/restore",
-                                 files={"file": ("sauvegarde.db", sauvegarde.read_bytes())})
+
+    fichier = open(chemin_verrou, "a+b")
+    try:
+        assert _essayer_de_verrouiller(fichier.fileno()), "le verrou devrait être libre au départ"
+        reponse = env["client"].post("/api/restore",
+                                     files={"file": ("sauvegarde.db", sauvegarde.read_bytes())})
+    finally:
+        fichier.close()
 
     assert reponse.status_code == 409
     assert "scan" in reponse.json()["detail"].lower()
