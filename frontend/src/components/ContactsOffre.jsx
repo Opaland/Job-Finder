@@ -28,8 +28,9 @@ export default function ContactsOffre({ company, onContacts }) {
           {c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}
           {c.phone && <span className="hint">{c.phone}</span>}
           <button
-            className="fav" title="Supprimer ce contact" style={{ fontSize: 14 }}
+            className="fav" title="Supprimer ce contact" aria-label="Supprimer ce contact" style={{ fontSize: 14 }}
             onClick={async () => {
+              if (!window.confirm(`Supprimer le contact « ${c.name} » ?`)) return
               try { await api.deleteContact(c.id); load() } catch (err) { showToast(err.message, true) }
             }}
           >✕</button>

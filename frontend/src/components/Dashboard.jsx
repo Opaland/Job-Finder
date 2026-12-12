@@ -88,7 +88,7 @@ export default function Dashboard({ scanning, goToOffers }) {
 
       <div className="cards-row">
         <div className="stat"><div className="value">{p.total_offers}</div><div className="label">Offres suivies</div></div>
-        <div className="stat"><div className="value" style={{ color: '#0969da' }}>{p.new_count}</div><div className="label">Nouvelles (24 h)</div></div>
+        <div className="stat"><div className="value" style={{ color: '#0969da' }}>{p.new_count}</div><div className="label">Nouvelles (depuis hier)</div></div>
         <div className="stat" title="Statut « Nouvelle » — indépendant du temps, ne disparaît jamais tout seul">
           <div className="value" style={{ color: '#0969da' }}>{counts.nouvelle || 0}</div>
           <div className="label">Jamais ouvertes</div>
@@ -276,7 +276,7 @@ export default function Dashboard({ scanning, goToOffers }) {
             <tbody>{p.new_offers.map((o) => <OfferLine key={o.id} offer={o} />)}</tbody>
           </table>
         ) : (
-          <p className="hint">Aucune nouvelle offre sur les dernières 24 h. Lance un scan ou attends le scan quotidien.</p>
+          <p className="hint">Aucune nouvelle offre depuis hier. Lance un scan ou attends le scan quotidien.</p>
         )}
       </div>
 
