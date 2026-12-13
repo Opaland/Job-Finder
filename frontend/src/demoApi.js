@@ -168,19 +168,39 @@ function computeStats() {
     perDay.push({ date: key, count: Math.max(0, count) })
   }
 
-  const companies = []
+  // Miroir de _company_stats (routers/stats.py) : regroupé par entreprise, pas
+  // une ligne par candidature (issue #10) — et les délais/attentes s'accumulent
+  // sur TOUTES les candidatures de l'entreprise, pas seulement la première.
+  const parDay = (ms) => Math.max(0, Math.floor(ms / 86400000))
+  const byCompany = new Map()
   offers.forEach((o) => {
     const applied = (o.status_history || []).find((h) => h.status === 'postulee')
     if (!applied) return
-    const pendingDays = Math.max(0, Math.floor((Date.now() - new Date(applied.date)) / 86400000))
-    companies.push({
-      company: o.company || 'Entreprise non précisée',
-      applications: 1,
-      responses: ['entretien', 'refusee'].includes(o.status) ? 1 : 0,
-      avg_response_days: null,
-      pending_days: STATUTS_EN_ATTENTE.includes(o.status) ? pendingDays : null,
-    })
+    const appliedAt = new Date(applied.date)
+    const reponse = (o.status_history || [])
+      .filter((h) => ['entretien', 'refusee'].includes(h.status) && new Date(h.date) >= appliedAt)
+      .sort((a, b) => new Date(a.date) - new Date(b.date))[0]
+
+    const nom = o.company || 'Entreprise non précisée'
+    const entry = byCompany.get(nom) || { applications: 0, responses: 0, delays: [], pending: [] }
+    entry.applications += 1
+    if (reponse) {
+      entry.responses += 1
+      entry.delays.push(parDay(new Date(reponse.date) - appliedAt))
+    } else if (STATUTS_EN_ATTENTE.includes(o.status)) {
+      entry.pending.push(parDay(Date.now() - appliedAt))
+    }
+    byCompany.set(nom, entry)
   })
+  const companies = Array.from(byCompany, ([company, e]) => ({
+    company,
+    applications: e.applications,
+    responses: e.responses,
+    avg_response_days: e.delays.length
+      ? Math.round(e.delays.reduce((a, b) => a + b, 0) / e.delays.length) : null,
+    pending_days: e.pending.length ? Math.max(...e.pending) : null,
+  })).sort((a, b) => b.applications - a.applications || a.company.localeCompare(b.company))
+    .slice(0, 25)
 
   return {
     totals: {
