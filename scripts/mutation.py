@@ -73,6 +73,9 @@ CIBLES = {
     "justificatif": ("app/services/justificatif.py", ["tests/test_justificatif.py"]),
     "marche": ("app/services/marche.py", ["tests/test_marche.py"]),
     "verrou": ("app/services/verrou.py", ["tests/test_verrou.py", "tests/test_cli.py"]),
+    # Ajouté après l'audit complet du 12/12 : jamais mesuré jusque-là alors
+    # que c'est le code qui protège de la perte de données en cas de panne.
+    "sauvegarde": ("app/services/sauvegarde.py", ["tests/test_restore.py"]),
 }
 
 

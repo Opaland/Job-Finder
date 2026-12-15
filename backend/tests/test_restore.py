@@ -93,19 +93,67 @@ def test_base_aux_bons_noms_de_tables_mais_au_mauvais_format_refusee(env, tmp_pa
     assert env["path"].read_bytes() == avant, "la base courante doit rester intacte"
 
 
-def test_les_copies_de_securite_ne_s_accumulent_pas(env, tmp_path):
-    """Chaque copie contient CV, lettres et notes : on n'en garde que quelques-unes."""
+def test_les_copies_de_securite_ne_s_accumulent_pas(env, tmp_path, monkeypatch):
+    """Chaque copie contient CV, lettres et notes : on n'en garde que quelques-unes.
+
+    Nombre attendu écrit en dur (3), pas déduit de COPIES_DE_SECURITE_GARDEES :
+    une assertion qui se compare à la même constante que celle qu'elle vérifie
+    passerait même si cette constante changeait (relevé par mutation testing).
+    Horodatage avancé à la main : le nom de la copie n'a qu'une précision de la
+    seconde, deux restaurations dans la même seconde réelle écraseraient le
+    même fichier plutôt que d'en créer un nouveau (faux négatif du test)."""
+    import app.services.sauvegarde as sauvegarde_module
+    from datetime import timedelta
+
     from app.services.sauvegarde import COPIES_DE_SECURITE_GARDEES
+
+    assert COPIES_DE_SECURITE_GARDEES == 3
 
     sauvegarde = tmp_path / "sauvegarde.db"
     _make_backup(sauvegarde, offers=1)
+    base = sauvegarde_module.local_now()
     for numero in range(COPIES_DE_SECURITE_GARDEES + 3):
+        instant = base + timedelta(seconds=numero)
+        monkeypatch.setattr(sauvegarde_module, "local_now", lambda instant=instant: instant)
         reponse = env["client"].post("/api/restore",
                                      files={"file": (f"s{numero}.db", sauvegarde.read_bytes())})
         assert reponse.status_code == 200, reponse.text
 
     copies = list(env["path"].parent.glob("avant_restauration_*.db"))
-    assert len(copies) <= COPIES_DE_SECURITE_GARDEES, [c.name for c in copies]
+    assert len(copies) == 3, [c.name for c in copies]
+
+
+def test_les_copies_gardees_sont_les_plus_recentes(env, tmp_path, monkeypatch):
+    """La purge doit garder les copies les PLUS RÉCENTES, pas les plus vieilles.
+
+    Un mauvais sens de tri garderait le même NOMBRE de copies (le test ci-dessus
+    ne le verrait pas) mais les mauvaises : les plus anciennes, potentiellement
+    périmées depuis des mois, au lieu des plus utiles en cas de pépin — relevé
+    par mutation testing (reverse=True muté en reverse=False, survivant)."""
+    import app.services.sauvegarde as sauvegarde_module
+    from datetime import timedelta
+
+    from app.services.sauvegarde import COPIES_DE_SECURITE_GARDEES
+
+    sauvegarde = tmp_path / "sauvegarde.db"
+    _make_backup(sauvegarde, offers=1)
+
+    base = sauvegarde_module.local_now()
+    horodatages = []
+    for i in range(COPIES_DE_SECURITE_GARDEES + 2):
+        instant = base + timedelta(seconds=i)
+        monkeypatch.setattr(sauvegarde_module, "local_now", lambda instant=instant: instant)
+        horodatages.append(instant)
+        reponse = env["client"].post("/api/restore",
+                                     files={"file": (f"s{i}.db", sauvegarde.read_bytes())})
+        assert reponse.status_code == 200, reponse.text
+
+    attendues = {
+        f"avant_restauration_{t.strftime('%Y-%m-%d_%H%M%S')}.db"
+        for t in horodatages[-COPIES_DE_SECURITE_GARDEES:]
+    }
+    restantes = {c.name for c in env["path"].parent.glob("avant_restauration_*.db")}
+    assert restantes == attendues, (restantes, attendues)
 
 
 def test_restauration_refusee_pendant_un_scan_en_cours(env, tmp_path, monkeypatch):

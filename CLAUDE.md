@@ -79,9 +79,21 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   test_justificatif.py), marche 91 % (91/100 — 9 mutants équivalents vérifiés à la
   main : limites de plausibilité salariale qui retombent de toute façon hors bornes
   dans les deux cas, `title`/`description` jamais `None` en pratique, `or 0` déjà
-  garanti ailleurs). Un survivant = une ligne cassable sans que rien ne le signale —
-  les huit modules du projet sont désormais mesurés, chaque survivant restant
-  documenté comme équivalent (preuve à la main, pas une excuse).
+  garanti ailleurs), sauvegarde 67 % (8/12 — ajouté après l'audit complet du 12/12,
+  jamais mesuré jusque-là ; 2 vrais trous corrigés : la purge des copies de sécurité
+  ne gardait que le bon NOMBRE de copies sans jamais vérifier que ce sont les plus
+  RÉCENTES (`reverse=True` muté en `False` à la ligne 106, survivant — un mauvais
+  sens de tri aurait pu garder indéfiniment les 3 plus vieilles copies au lieu des 3
+  plus récentes), et l'assertion de test comparait le nombre de copies gardées à la
+  même constante que le code testé, donc indifférente à sa valeur (corrigé : nombre
+  attendu écrit en dur) ; 4 mutants équivalents vérifiés à la main (reproduits
+  directement) : `delete=False`→`True` sur le fichier temporaire de `creer_sauvegarde`
+  (ligne 30) et `missing_ok=True`→`False` sur trois `unlink()` (lignes 40, 101, 108)
+  n'ont aucun effet observable, le fichier étant à chaque fois recréé par
+  `sqlite3.connect()` ou garanti déjà présent au moment de l'appel). Un survivant =
+  une ligne cassable sans que rien ne le signale — les neuf modules du projet sont
+  désormais mesurés, chaque survivant restant documenté comme équivalent (preuve à
+  la main, pas une excuse).
 - Skills projet : `/verif` (vérification + correction jusqu'au vert), `/revue` (agent
   `revue-jobfinder` + revue IA, applique les correctifs), `/smoke` (test navigateur réel).
 - **Panel de relecteurs** (`.claude/agents/`), à lancer en parallèle pour un audit large —
