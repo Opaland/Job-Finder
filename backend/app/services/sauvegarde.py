@@ -78,7 +78,10 @@ def restaurer(content: bytes, db_path: Path) -> dict:
         # backup de SQLite : le remplacement se fait page à page sous verrou
         # d'écriture, une requête concurrente voit toujours une base cohérente
         # (jamais un fichier à moitié écrit).
-        safety_name = f"avant_restauration_{local_now().strftime('%Y-%m-%d_%H%M%S')}.db"
+        # Précision à la microseconde : deux restaurations tombant dans la même
+        # seconde (test automatisé, ou utilisateur impatient qui reclique vite)
+        # ne doivent jamais produire le même nom et donc s'écraser l'une l'autre.
+        safety_name = f"avant_restauration_{local_now().strftime('%Y-%m-%d_%H%M%S_%f')}.db"
         if db_path.exists():
             current = sqlite3.connect(db_path)
             safety = sqlite3.connect(db_path.parent / safety_name)

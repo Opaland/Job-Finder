@@ -149,11 +149,27 @@ def test_les_copies_gardees_sont_les_plus_recentes(env, tmp_path, monkeypatch):
         assert reponse.status_code == 200, reponse.text
 
     attendues = {
-        f"avant_restauration_{t.strftime('%Y-%m-%d_%H%M%S')}.db"
+        f"avant_restauration_{t.strftime('%Y-%m-%d_%H%M%S_%f')}.db"
         for t in horodatages[-COPIES_DE_SECURITE_GARDEES:]
     }
     restantes = {c.name for c in env["path"].parent.glob("avant_restauration_*.db")}
     assert restantes == attendues, (restantes, attendues)
+
+
+def test_deux_restaurations_rapprochees_ne_s_ecrasent_pas(env, tmp_path):
+    """Horloge réelle, sans mocker local_now() : deux restaurations qui tombent
+    dans la même seconde ne doivent pas produire le même nom de fichier — sinon
+    la seconde écrase silencieusement la copie de sécurité de la première."""
+    sauvegarde = tmp_path / "sauvegarde.db"
+    _make_backup(sauvegarde, offers=1)
+
+    for numero in range(2):
+        reponse = env["client"].post("/api/restore",
+                                     files={"file": (f"s{numero}.db", sauvegarde.read_bytes())})
+        assert reponse.status_code == 200, reponse.text
+
+    copies = list(env["path"].parent.glob("avant_restauration_*.db"))
+    assert len(copies) == 2, [c.name for c in copies]
 
 
 def test_restauration_refusee_pendant_un_scan_en_cours(env, tmp_path, monkeypatch):
