@@ -169,7 +169,12 @@ def test_deux_restaurations_rapprochees_ne_s_ecrasent_pas(env, tmp_path):
         assert reponse.status_code == 200, reponse.text
 
     copies = list(env["path"].parent.glob("avant_restauration_*.db"))
-    assert len(copies) == 2, [c.name for c in copies]
+    noms = {c.name for c in copies}
+    # Les deux conditions comptent : le bon NOMBRE de fichiers (un glob ne peut
+    # pas renvoyer de doublon) ET des noms réellement DISTINCTS (ce que la
+    # microseconde est censée garantir) — la seconde est le point du test.
+    assert len(copies) == 2, noms
+    assert len(noms) == 2, noms
 
 
 def test_restauration_refusee_pendant_un_scan_en_cours(env, tmp_path, monkeypatch):
