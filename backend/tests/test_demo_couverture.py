@@ -28,6 +28,7 @@ ROUTES_FICHIERS = {
     "/api/profile/cv",
     "/api/exports/justificatif.pdf",
     "/api/exports/offres.csv",
+    "/api/exports/pistes.csv",
 }
 
 

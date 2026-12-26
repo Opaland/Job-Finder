@@ -4,11 +4,32 @@
 import data from './demoData.json'
 // Import sûr : api.js ne charge demoApi.js que dynamiquement (pas de cycle).
 import {
-  GEM_SCORE, SOURCE_LABELS, STATUS_LABELS,
+  GEM_SCORE, PISTE_CANAUX, PISTE_INTERACTIONS, PISTE_STATUT_LABELS, PISTE_TYPES, SOURCE_LABELS, STATUS_LABELS,
   STATUTS_CANDIDATURE, STATUTS_CLOS, STATUTS_EN_ATTENTE, STATUTS_NON_TRAITES, STATUTS_REPONSE,
 } from './api.js'
 
+const JOUR = 86400e3
+
+// Les pistes de démo sont stockées en dates relatives (jours avant aujourd'hui,
+// négatif = à venir) pour que les relances suggérées vivent quel que soit le jour.
+function ilYA(jours) {
+  return jours === null || jours === undefined ? null : new Date(Date.now() - jours * JOUR).toISOString()
+}
+
+function pisteDemo({ interaction_il_y_a, action_il_y_a, historique, ...piste }) {
+  const premier = Math.max(...historique.map((e) => e.il_y_a))
+  return {
+    ...piste,
+    derniere_interaction: ilYA(interaction_il_y_a),
+    next_action_date: ilYA(action_il_y_a),
+    historique: historique.map(({ il_y_a, ...entree }) => ({ date: ilYA(il_y_a), ...entree })),
+    created_at: ilYA(premier),
+    updated_at: ilYA(Math.min(...historique.map((e) => e.il_y_a))),
+  }
+}
+
 const state = {
+  pistes: data.pistes.map(pisteDemo),
   offers: JSON.parse(JSON.stringify(data.offers)),
   profile: JSON.parse(JSON.stringify(data.profile)),
   contacts: [
@@ -67,6 +88,119 @@ function offresProches(offer) {
     }))
     .filter((p) => p.ratio >= SEUIL_SIMILARITE_PROCHES)
     .sort((a, b) => b.ratio - a.ratio)
+}
+
+// --- Pistes : miroir de services/pistes.py et routers/pistes.py ---------------
+const DELAI_RELANCE_JOURS = 10
+const DELAI_REPRISE_JOURS = 75
+const TYPES_INTERMEDIAIRES = ['cabinet', 'transition']
+
+function joursCalendaires(iso) {
+  const minuit = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  return Math.round((minuit(new Date()) - minuit(new Date(iso))) / JOUR)
+}
+
+function dernierPassage(piste, statut) {
+  for (let i = piste.historique.length - 1; i >= 0; i--) {
+    if (piste.historique[i].statut === statut) return i
+  }
+  return -1
+}
+
+function pistesATraiter() {
+  const finDeJournee = new Date().setHours(23, 59, 59, 999)
+  const resultat = []
+  state.pistes.filter((p) => p.statut !== 'clos').forEach((p) => {
+    const qui = p.personne_nom ? `${p.personne_nom} (${p.organisation})` : p.organisation
+    const commun = {
+      piste_id: p.id, organisation: p.organisation, personne: p.personne_nom,
+      type_organisation: p.type_organisation, statut: p.statut, echeance: null, note: '',
+    }
+    if (p.next_action_date) {
+      if (new Date(p.next_action_date) <= finDeJournee) {
+        const retard = joursCalendaires(p.next_action_date)
+        const note = (p.next_action_note || '').trim()
+        resultat.push({
+          ...commun, motif: 'action', jours: retard, echeance: p.next_action_date, note,
+          libelle: `${note || 'Action prévue'} — ${qui}${retard > 0 ? ` (en retard de ${retard} j)` : ''}`,
+        })
+      }
+      return
+    }
+    const reference = p.derniere_interaction || p.created_at
+    if (p.statut === 'dormant' || (TYPES_INTERMEDIAIRES.includes(p.type_organisation) && p.statut !== 'a_contacter')) {
+      let referenceReprise = reference
+      const sommeil = p.statut === 'dormant' ? p.historique[dernierPassage(p, 'dormant')]?.date : null
+      if (sommeil && new Date(sommeil) > new Date(referenceReprise)) referenceReprise = sommeil
+      const jours = joursCalendaires(referenceReprise)
+      if (jours >= DELAI_REPRISE_JOURS) {
+        resultat.push({
+          ...commun, motif: 'reprise', jours,
+          libelle: `Reprendre contact avec ${qui} — aucun échange depuis ${jours} jours`,
+        })
+        return
+      }
+    }
+    const dejaRelancee = p.historique.slice(dernierPassage(p, 'contacte') + 1).some((e) => e.interaction === 'relance')
+    if (p.statut === 'contacte' && !dejaRelancee) {
+      const jours = joursCalendaires(reference)
+      if (jours >= DELAI_RELANCE_JOURS) {
+        resultat.push({
+          ...commun, motif: 'relance', jours,
+          libelle: `Relancer ${qui} — contacté il y a ${jours} jours, sans nouvelle`,
+        })
+      }
+    }
+  })
+  const ordre = ['action', 'relance', 'reprise']
+  return resultat.sort((a, b) =>
+    ordre.indexOf(a.motif) - ordre.indexOf(b.motif) || b.jours - a.jours || a.piste_id - b.piste_id)
+}
+
+function pisteSortie(piste) {
+  return {
+    ...piste,
+    offres: (piste.offres_liees || []).map(offerById).filter(Boolean)
+      .map((o) => ({ id: o.id, title: o.title, company: o.company, status: o.status })),
+  }
+}
+
+function pisteParId(id) {
+  const piste = state.pistes.find((p) => p.id === Number(id))
+  if (!piste) throw new Error('Piste introuvable — elle a peut-être été supprimée. Recharge la page.')
+  return piste
+}
+
+// Mêmes refus que le backend, mêmes phrases.
+function validerPiste(champs) {
+  if ('organisation' in champs && !(champs.organisation || '').trim()) {
+    throw new Error("L'organisation est obligatoire : indique l'entreprise ou le cabinet visé.")
+  }
+  if (champs.type_organisation != null && !(champs.type_organisation in PISTE_TYPES)) {
+    throw new Error(`Type d'organisation inconnu : « ${champs.type_organisation} ».`)
+  }
+  if (champs.canal && !(champs.canal in PISTE_CANAUX)) throw new Error(`Canal inconnu : « ${champs.canal} ».`)
+  if (champs.statut != null && !(champs.statut in PISTE_STATUT_LABELS)) {
+    throw new Error(`Statut de piste inconnu : « ${champs.statut} ».`)
+  }
+  const email = (champs.personne_email || '').trim()
+  if (email && (!email.includes('@') || email.includes(' '))) {
+    throw new Error(`L'adresse email « ${email} » n'est pas valide (il manque le « @ » ?).`)
+  }
+  const propre = { ...champs }
+  if ('organisation' in propre) propre.organisation = propre.organisation.trim()
+  if (propre.personne_lien != null) {
+    const lien = propre.personne_lien.trim()
+    if (lien && !/^https?:\/\//i.test(lien)) {
+      if (lien.includes('://') || /^(javascript|data|vbscript|file|mailto|tel):/i.test(lien)) {
+        throw new Error("Le lien doit être une adresse web (https://…), par exemple l'adresse du profil LinkedIn.")
+      }
+      propre.personne_lien = `https://${lien}`
+    } else {
+      propre.personne_lien = lien
+    }
+  }
+  return propre
 }
 
 function params_get(query, key) {
@@ -370,6 +504,63 @@ export async function demoRequest(path, options = {}) {
   if (contactMatch && method === 'DELETE') {
     state.contacts = state.contacts.filter((c) => c.id !== Number(contactMatch[1]))
     return { deleted: true }
+  }
+  if (route === '/api/pistes' && method === 'GET') {
+    return [...state.pistes].sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1)).map(pisteSortie)
+  }
+  if (route === '/api/pistes/a-traiter') return pistesATraiter()
+  if (route === '/api/pistes' && method === 'POST') {
+    const maintenant = new Date().toISOString()
+    const piste = {
+      type_organisation: 'autre', personne_nom: '', personne_role: '', personne_lien: '',
+      personne_email: '', personne_telephone: '', origine: '', canal: '', statut: 'a_contacter',
+      derniere_interaction: null, next_action_date: null, next_action_note: null, notes: '',
+      offres_liees: [],
+      ...validerPiste(body),
+      id: Math.max(0, ...state.pistes.map((p) => p.id)) + 1,
+      created_at: maintenant, updated_at: maintenant,
+    }
+    piste.historique = [{ date: maintenant, statut: piste.statut }]
+    state.pistes.push(piste)
+    return pisteSortie(piste)
+  }
+  const pisteInteraction = route.match(/^\/api\/pistes\/(\d+)\/interaction$/)
+  if (pisteInteraction && method === 'POST') {
+    const piste = pisteParId(pisteInteraction[1])
+    const type = body.type || 'message'
+    if (!(type in PISTE_INTERACTIONS)) throw new Error(`Type d'interaction inconnu : « ${type} ».`)
+    validerPiste({ statut: body.statut })
+    const maintenant = new Date().toISOString()
+    const quand = body.date ? new Date(body.date).toISOString() : maintenant
+    if (joursCalendaires(quand) < 0) {
+      throw new Error("Une interaction ne peut pas être datée dans le futur — pour un rendez-vous à venir, utilise la prochaine action.")
+    }
+    piste.historique = [...piste.historique, { date: quand, interaction: type, texte: (body.texte || '').trim() }]
+    if (!piste.derniere_interaction || quand > piste.derniere_interaction) piste.derniere_interaction = quand
+    if (body.statut && body.statut !== piste.statut) {
+      piste.statut = body.statut
+      piste.historique = [...piste.historique, { date: maintenant, statut: body.statut }]
+    }
+    piste.updated_at = maintenant
+    return pisteSortie(piste)
+  }
+  const pisteMatch = route.match(/^\/api\/pistes\/(\d+)$/)
+  if (pisteMatch) {
+    const piste = pisteParId(pisteMatch[1])
+    if (method === 'DELETE') {
+      state.pistes = state.pistes.filter((p) => p !== piste)
+      return { deleted: true }
+    }
+    if (method === 'PATCH') {
+      const { statut, ...reste } = validerPiste(body)
+      const maintenant = new Date().toISOString()
+      Object.assign(piste, reste, { updated_at: maintenant })
+      if (statut && statut !== piste.statut) {
+        piste.statut = statut
+        piste.historique = [...piste.historique, { date: maintenant, statut }]
+      }
+    }
+    return pisteSortie(piste)
   }
   if (route === '/api/sources') return data.sources
   if (route === '/api/market/skills') {

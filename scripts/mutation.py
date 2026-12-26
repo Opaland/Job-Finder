@@ -72,6 +72,7 @@ CIBLES = {
     ),
     "justificatif": ("app/services/justificatif.py", ["tests/test_justificatif.py"]),
     "marche": ("app/services/marche.py", ["tests/test_marche.py"]),
+    "pistes": ("app/services/pistes.py", ["tests/test_pistes.py"]),
     "verrou": ("app/services/verrou.py", ["tests/test_verrou.py", "tests/test_cli.py"]),
 }
 

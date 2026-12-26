@@ -2,7 +2,9 @@
 
 France Travail demande de pouvoir justifier ses démarches. Ce document liste
 les candidatures envoyées, les relances et les entretiens tels qu'ils ont été
-suivis dans l'application, avec la date de chaque acte.
+suivis dans l'application, avec la date de chaque acte, puis les démarches du
+marché caché (prises de contact réseau, cabinets, candidatures spontanées)
+tirées de l'historique des pistes.
 """
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session, load_only
 
-from ..models import Offer, Profile, local_now
+from ..models import PISTE_CANAUX, PISTE_INTERACTIONS, PISTE_TYPES, Offer, Piste, Profile, local_now
 from .textutils import parse_iso_dt
 
 # Libellés des actes, dans l'ordre de priorité d'affichage d'une même journée.
@@ -62,6 +64,51 @@ def actes_de_recherche(db: Session, depuis: date, jusqu_a: date) -> list[dict]:
     return actes
 
 
+def demarches_reseau(db: Session, depuis: date, jusqu_a: date) -> list[dict]:
+    """Démarches réseau et candidatures spontanées de la période, la plus récente d'abord.
+
+    Source : les INTERACTIONS de l'historique des pistes (prise de contact,
+    échange, relance, candidature spontanée). Un simple changement de statut
+    n'est pas une démarche. Bornes inclusives, comme `actes_de_recherche`.
+
+    Le nom de la personne contactée n'est volontairement PAS repris : le
+    document part chez un tiers (France Travail), l'organisation suffit à
+    justifier la démarche.
+    """
+    debut = datetime.combine(depuis, datetime.min.time())
+    fin = datetime.combine(jusqu_a, datetime.max.time())
+    demarches: list[dict] = []
+
+    for piste in db.query(Piste).options(load_only(
+        Piste.id, Piste.organisation, Piste.type_organisation, Piste.canal, Piste.historique,
+    )).all():
+        for entree in piste.historique or []:
+            libelle = PISTE_INTERACTIONS.get(entree.get("interaction"))
+            if not libelle:
+                continue
+            quand = parse_iso_dt(entree.get("date"))
+            if not quand or not (debut <= quand <= fin):
+                continue
+            demarches.append({
+                "date": quand,
+                "acte": libelle,
+                "organisation": piste.organisation,
+                "type": PISTE_TYPES.get(piste.type_organisation, ""),
+                "canal": PISTE_CANAUX.get(piste.canal, ""),
+            })
+
+    demarches.sort(key=lambda d: d["date"], reverse=True)
+    return demarches
+
+
+def resume_reseau(demarches: list[dict]) -> str:
+    """« Prise de contact : 3 · Candidature spontanée : 1 » — décompte par type de démarche."""
+    comptes = {libelle: 0 for libelle in PISTE_INTERACTIONS.values()}
+    for demarche in demarches:
+        comptes[demarche["acte"]] += 1
+    return " · ".join(f"{libelle} : {nombre}" for libelle, nombre in comptes.items() if nombre)
+
+
 def justificatif_pdf(db: Session, depuis: date, jusqu_a: date) -> bytes:
     """Rend le justificatif en PDF (A4, une ligne par démarche)."""
     from reportlab.lib.pagesizes import A4
@@ -70,6 +117,7 @@ def justificatif_pdf(db: Session, depuis: date, jusqu_a: date) -> bytes:
 
     profile = db.get(Profile, 1)
     actes = actes_de_recherche(db, depuis, jusqu_a)
+    reseau = demarches_reseau(db, depuis, jusqu_a)
     resume = {libelle: 0 for libelle in ACTES.values()}
     for acte in actes:
         cle = acte["acte"].split(" (")[0]
@@ -95,16 +143,16 @@ def justificatif_pdf(db: Session, depuis: date, jusqu_a: date) -> bytes:
     if profile and profile.email:
         ligne(profile.email, 9)
     ligne(f"Période du {depuis.strftime('%d/%m/%Y')} au {jusqu_a.strftime('%d/%m/%Y')}", 10)
-    ligne(f"Document établi le {local_now().strftime('%d/%m/%Y')} — {len(actes)} démarche(s)", 9,
+    ligne(f"Document établi le {local_now().strftime('%d/%m/%Y')} — {len(actes) + len(reseau)} démarche(s)", 9,
           saut=8 * mm)
 
     detail = " · ".join(f"{libelle} : {nombre}" for libelle, nombre in resume.items() if nombre)
     if detail:
         ligne(detail, 10, gras=True, saut=8 * mm)
 
-    if not actes:
+    if not actes and not reseau:
         ligne("Aucune démarche enregistrée sur cette période.", 10)
-    else:
+    elif actes:
         pdf.setFont("Helvetica-Bold", 9)
         pdf.drawString(marge, y, "Date")
         pdf.drawString(marge + 25 * mm, y, "Démarche")
@@ -123,6 +171,31 @@ def justificatif_pdf(db: Session, depuis: date, jusqu_a: date) -> bytes:
             pdf.drawString(marge + 25 * mm, y, acte["acte"][:26])
             pdf.drawString(marge + 68 * mm, y, acte["entreprise"][:30])
             pdf.drawString(marge + 118 * mm, y, acte["poste"][:38])
+            y -= 5 * mm
+
+    if reseau:
+        y -= 4 * mm
+        ligne("Démarches réseau et candidatures spontanées", 12, gras=True, saut=6 * mm)
+        ligne(resume_reseau(reseau), 10, gras=True, saut=8 * mm)
+        pdf.setFont("Helvetica-Bold", 9)
+        pdf.drawString(marge, y, "Date")
+        pdf.drawString(marge + 25 * mm, y, "Démarche")
+        pdf.drawString(marge + 68 * mm, y, "Organisation")
+        pdf.drawString(marge + 118 * mm, y, "Type · canal")
+        y -= 2 * mm
+        pdf.line(marge, y, largeur - marge, y)
+        y -= 5 * mm
+
+        for demarche in reseau:
+            if y < marge + 15 * mm:
+                pdf.showPage()
+                y = hauteur - marge
+            pdf.setFont("Helvetica", 9)
+            pdf.drawString(marge, y, demarche["date"].strftime("%d/%m/%Y"))
+            pdf.drawString(marge + 25 * mm, y, demarche["acte"][:26])
+            pdf.drawString(marge + 68 * mm, y, demarche["organisation"][:30])
+            detail = " · ".join(v for v in (demarche["type"], demarche["canal"]) if v)
+            pdf.drawString(marge + 118 * mm, y, detail[:38])
             y -= 5 * mm
 
     pdf.setFont("Helvetica-Oblique", 8)

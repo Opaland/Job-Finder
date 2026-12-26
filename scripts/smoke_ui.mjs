@@ -1,4 +1,4 @@
-// Smoke test navigateur : les 8 onglets de l'interface se chargent sans erreur JS.
+// Smoke test navigateur : les 9 onglets de l'interface se chargent sans erreur JS.
 // Prérequis : backend lancé sur :8000 (avec frontend/dist buildé) et Playwright
 // installé à la racine du dépôt : npm i -D playwright && npx playwright install chromium
 // (PW_MODULE=/chemin/vers/playwright si tu l'as installé ailleurs).
@@ -26,6 +26,7 @@ const onglets = [
   ['Tableau de bord', 'h1:has-text("Tableau de bord")'],
   ['Offres', 'h1:has-text("Offres")'],
   ['Kanban', '.kcol'],
+  ['Pistes', 'h1:has-text("Pistes")'],
   ['Statistiques', 'h1:has-text("Statistiques")'],
   ['Marché', 'h1:has-text("Marché")'],
   ['Journal', 'h1:has-text("Journal")'],

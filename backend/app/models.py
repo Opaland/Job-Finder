@@ -64,6 +64,57 @@ STATUS_LABELS = {
     "fermee": "Fermée",
 }
 
+# --- Pistes : le marché caché (réseau, cabinets, approche directe) -----------
+# Statuts d'une piste. Même règle que pour les offres : seul l'utilisateur
+# change un statut — les relances ne sont que SUGGÉRÉES (services/pistes.py).
+PISTE_STATUTS = [
+    "a_contacter",
+    "contacte",
+    "echange",
+    "besoin_identifie",
+    "en_process",
+    "dormant",
+    "clos",
+]
+
+# Libellés affichés — miroir dans frontend/src/api.js (une source par langage,
+# égalité vérifiée par tests/test_pistes.py).
+PISTE_STATUT_LABELS = {
+    "a_contacter": "À contacter",
+    "contacte": "Contacté",
+    "echange": "Échange eu",
+    "besoin_identifie": "Besoin identifié",
+    "en_process": "En process",
+    "dormant": "Dormant",
+    "clos": "Clos",
+}
+
+PISTE_TYPES = {
+    "editeur": "Éditeur de logiciels",
+    "client_final": "Client final / DSI",
+    "esn": "ESN",
+    "pure_player_test": "Pure player du test",
+    "cabinet": "Cabinet de recrutement",
+    "transition": "Management de transition",
+    "autre": "Autre",
+}
+
+PISTE_CANAUX = {
+    "linkedin": "LinkedIn",
+    "email": "Email",
+    "telephone": "Téléphone",
+    "rencontre": "Rencontre",
+}
+
+# Interactions enregistrables d'un clic. Chacune est une démarche de recherche
+# d'emploi : elles alimentent le justificatif France Travail.
+PISTE_INTERACTIONS = {
+    "message": "Prise de contact",
+    "echange": "Échange",
+    "relance": "Relance",
+    "candidature_spontanee": "Candidature spontanée",
+}
+
 
 class Offer(Base):
     __tablename__ = "offers"
@@ -173,6 +224,46 @@ class Contact(Base):
     email: Mapped[str] = mapped_column(String(200), default="")
     phone: Mapped[str] = mapped_column(String(40), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=local_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=local_now, onupdate=local_now)
+
+
+class Piste(Base):
+    """Piste du marché caché : une organisation ciblée et, souvent, une personne.
+
+    Volontairement PAS un CRM : le but est la prochaine action. Distinct de
+    `Contact` (recruteur rattaché à l'entreprise d'une offre publiée).
+    """
+
+    __tablename__ = "pistes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organisation: Mapped[str] = mapped_column(String(200), index=True)
+    type_organisation: Mapped[str] = mapped_column(String(30), default="autre")
+
+    personne_nom: Mapped[str] = mapped_column(String(120), default="")
+    personne_role: Mapped[str] = mapped_column(String(120), default="")
+    personne_lien: Mapped[str] = mapped_column(Text, default="")   # ex. profil LinkedIn
+    personne_email: Mapped[str] = mapped_column(String(200), default="")
+    personne_telephone: Mapped[str] = mapped_column(String(40), default="")
+
+    # D'où vient le contact : ancien collègue, meetup, cooptation… (texte libre).
+    origine: Mapped[str] = mapped_column(String(120), default="")
+    canal: Mapped[str] = mapped_column(String(20), default="")      # clé de PISTE_CANAUX ou vide
+
+    statut: Mapped[str] = mapped_column(String(20), default="a_contacter", index=True)
+    derniere_interaction: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Mêmes noms que sur Offer : `actionDue()` (frontend/src/api.js) sert aux deux.
+    next_action_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    next_action_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+    # Offres existantes rattachées à cette piste : [id, …].
+    offres_liees: Mapped[list] = mapped_column(JSON, default=list)
+    # [{date, statut}] pour un changement de statut,
+    # [{date, interaction, texte}] pour une interaction (clé de PISTE_INTERACTIONS).
+    historique: Mapped[list] = mapped_column(JSON, default=list)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=local_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=local_now, onupdate=local_now)
 

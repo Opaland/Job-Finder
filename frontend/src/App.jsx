@@ -5,6 +5,7 @@ import Journal from './components/Journal.jsx'
 import Kanban from './components/Kanban.jsx'
 import Marche from './components/Marche.jsx'
 import Palette from './components/Palette.jsx'
+import Pistes from './components/Pistes.jsx'
 import Offers from './components/Offers.jsx'
 import ProfilePage from './components/Profile.jsx'
 import Sources from './components/Sources.jsx'
@@ -17,6 +18,7 @@ const PAGES = [
   { id: 'dashboard', label: 'Tableau de bord', icon: '🏠' },
   { id: 'offers', label: 'Offres', icon: '🎯' },
   { id: 'kanban', label: 'Kanban', icon: '🗂️' },
+  { id: 'pistes', label: 'Pistes', icon: '🤝' },
   { id: 'stats', label: 'Statistiques', icon: '📊' },
   { id: 'marche', label: 'Marché', icon: '📈' },
   { id: 'journal', label: 'Journal', icon: '📜' },
@@ -26,7 +28,7 @@ const PAGES = [
 
 // Raccourci affiché en face de chaque page dans la palette (voir onKeyDown).
 const RACCOURCIS_PAGE = {
-  dashboard: 'D', offers: 'O', kanban: 'K', stats: 'S',
+  dashboard: 'D', offers: 'O', kanban: 'K', pistes: 'I', stats: 'S',
   marche: 'M', journal: 'J', profile: 'P', sources: 'R',
 }
 
@@ -101,7 +103,7 @@ export default function App() {
       if (e.key === 'Escape') { setPalette(false); return }
       if (e.ctrlKey || e.metaKey || e.altKey || dansUnChamp(e.target)) return
 
-      const versPage = { d: 'dashboard', o: 'offers', k: 'kanban', s: 'stats', m: 'marche', j: 'journal', p: 'profile', r: 'sources' }
+      const versPage = { d: 'dashboard', o: 'offers', k: 'kanban', i: 'pistes', s: 'stats', m: 'marche', j: 'journal', p: 'profile', r: 'sources' }
       const cible = versPage[e.key.toLowerCase()]
       if (cible) { e.preventDefault(); setPage(cible) }
       if (e.key === '?') { e.preventDefault(); setPalette(true) }
@@ -173,6 +175,7 @@ export default function App() {
           {page === 'dashboard' && <Dashboard scanning={scanning} goToOffers={() => setPage('offers')} />}
           {page === 'offers' && <Offers scanning={scanning} />}
           {page === 'kanban' && <Kanban scanning={scanning} />}
+          {page === 'pistes' && <Pistes />}
           {page === 'stats' && <Stats />}
           {page === 'marche' && <Marche />}
           {page === 'journal' && <Journal />}

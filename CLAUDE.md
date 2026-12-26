@@ -52,7 +52,7 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   mal le fait **échouer**.
 - `python scripts/revue_ia.py` — revue du diff par la session Claude locale (check-list du
   projet, sortie JSON en français). `node scripts/smoke_ui.mjs` — parcours navigateur des
-  7 onglets (Playwright). `python scripts/mesures.py [n]` — chronomètre les opérations
+  9 onglets (Playwright). `python scripts/mesures.py [n]` — chronomètre les opérations
   coûteuses sur n offres générées (alerte au-delà d'une seconde).
   `python scripts/mutation.py [modules]` — test de mutation : injecte des fautes
   plausibles et vérifie que la suite les attrape. Repères actuels (Sprint 61, complétés
@@ -140,6 +140,14 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
 - `backend/app/services/scan.py` — orchestration. Règle absolue : **un scan ne ferme, ne
   supprime ni ne change jamais le statut d'une offre** ; disparition à la source =
   `still_online=False` seulement.
+- `backend/app/services/pistes.py` + `routers/pistes.py` — « Pistes », le marché caché (réseau,
+  cabinets, approche directe, candidatures spontanées). `pistes_a_traiter(db, maintenant)` ne
+  fait que SUGGÉRER (action datée due, relance à 10 j une seule fois, reprise à 75 j pour une
+  piste dormante ou un cabinet) : même règle que le scan, aucun statut ne change sans
+  l'utilisateur. Les interactions de l'historique alimentent le justificatif France Travail
+  (`demarches_reseau()`). Pas un CRM : le but est la prochaine action.
+  Mutation (`python scripts/mutation.py pistes`) : 95 % (40/42 — 2 équivalents vérifiés à la
+  main : `>` → `>=` ne fait que réaffecter une date égale à elle-même).
 - `backend/seed/` — profil initial (CV, lettre type) chargé au premier démarrage.
 - `frontend/src/demoApi.js` + `demoData.json` — mode démo GitHub Pages (`VITE_DEMO=1`), API
   simulée en mémoire ; toute nouvelle route API doit y être simulée ou renvoyer le message
