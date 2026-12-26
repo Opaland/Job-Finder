@@ -3,7 +3,9 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, load_only
 
 from ..database import get_db
-from ..models import CHECKLIST_ETAPES, OFFER_STATUSES, STATUS_LABELS, STATUTS_CLOS, Offer, Profile, local_now
+from ..models import (
+    CHECKLIST_ETAPES, OFFER_STATUSES, STATUS_LABELS, STATUTS_NON_TRAITES, Offer, Profile, local_now,
+)
 from ..schemas import InterviewIn, InterviewReport, ManualOffer, SimulationTour, OfferDetail, OfferSummary, OfferUpdate
 # Import du module (et non des fonctions) : la disponibilité de la CLI est lue
 # à l'appel, ce qui permet aussi de simuler son absence dans les tests.
@@ -19,6 +21,30 @@ from ..services.textutils import (
 
 router = APIRouter(prefix="/api/offers", tags=["offres"])
 
+
+def _filtrer_par_criteres_communs(query, *, status=None, source=None, company=None, search=None):
+    """Filtres partagés par `list_offers` et `bulk_reject` — à tenir à jour ensemble
+    (un filtre ajouté à l'un sans l'autre fait dériver silencieusement ce que le
+    second peut toucher)."""
+    if status:
+        statuses = [s for s in status.split(",") if s in OFFER_STATUSES]
+        if statuses:
+            query = query.filter(Offer.status.in_(statuses))
+    if source:
+        query = query.filter(Offer.source == source)
+    if company:
+        query = query.filter(Offer.company.ilike(f"%{escape_like(company)}%", escape="\\"))
+    if search:
+        like = f"%{escape_like(search)}%"
+        query = query.filter(
+            or_(
+                Offer.title.ilike(like, escape="\\"),
+                Offer.company.ilike(like, escape="\\"),
+                Offer.description.ilike(like, escape="\\"),
+            )
+        )
+    return query
+
 # Colonnes réellement renvoyées par la liste (OfferSummary) : on ne charge pas
 # les champs lourds (description, lettres, fiches…) pour les jeter aussitôt.
 SUMMARY_COLUMNS = load_only(
@@ -26,7 +52,7 @@ SUMMARY_COLUMNS = load_only(
     Offer.contract_type, Offer.salary_text, Offer.remote, Offer.url,
     Offer.published_at, Offer.collected_at, Offer.still_online, Offer.score,
     Offer.ai_score, Offer.final_score, Offer.status, Offer.favorite,
-    Offer.next_action_date, Offer.checklist,
+    Offer.next_action_date, Offer.checklist, Offer.description_complete,
 )
 
 
@@ -48,29 +74,13 @@ def list_offers(
     query = db.query(Offer)
     if still_online is not None:
         query = query.filter(Offer.still_online.is_(still_online))
-    if company:
-        query = query.filter(Offer.company.ilike(f"%{escape_like(company)}%", escape="\\"))
-    if status:
-        statuses = [s for s in status.split(",") if s in OFFER_STATUSES]
-        if statuses:
-            query = query.filter(Offer.status.in_(statuses))
-    if source:
-        query = query.filter(Offer.source == source)
+    query = _filtrer_par_criteres_communs(query, status=status, source=source, company=company, search=search)
     if min_score is not None:
         query = query.filter(Offer.final_score >= min_score)
     if favorite is not None:
         query = query.filter(Offer.favorite.is_(favorite))
     if remote is not None:
         query = query.filter(Offer.remote.is_(remote))
-    if search:
-        like = f"%{escape_like(search)}%"
-        query = query.filter(
-            or_(
-                Offer.title.ilike(like, escape="\\"),
-                Offer.company.ilike(like, escape="\\"),
-                Offer.description.ilike(like, escape="\\"),
-            )
-        )
 
     total = query.count()
     if sort == "date":
@@ -96,36 +106,24 @@ def bulk_reject(
     still_online: bool | None = None,
     db: Session = Depends(get_db),
 ):
-    """Rejette en masse les offres sous un score donné (mêmes filtres que la liste).
+    """Rejette en masse les offres sous un score donné, parmi celles jamais triées.
 
     `max_score` est obligatoire : pas de rejet en masse sans borne de score,
     pour qu'un appel mal filtré ne ferme pas tout le pipeline par erreur. La
     pile d'offres jamais triées grossit sans fin avec seulement APEC/HelloWork
     actifs (72% de bruit mesuré sur un scan réel, issue #30) — ceci est le
-    seul outil de masse, les statuts déjà clos ne sont jamais retouchés.
+    seul outil de masse. Le périmètre est volontairement borné à
+    `STATUTS_NON_TRAITES` (nouvelle/vue/à_postuler), même si `status` demande
+    autre chose : une candidature déjà engagée (postulée, relancée, en
+    entretien) n'est jamais fermée par cet outil, seul l'utilisateur en
+    décide au cas par cas depuis la fiche de l'offre.
     """
     query = db.query(Offer).filter(
-        Offer.final_score < max_score, Offer.status.notin_(STATUTS_CLOS),
+        Offer.final_score < max_score, Offer.status.in_(STATUTS_NON_TRAITES),
     )
     if still_online is not None:
         query = query.filter(Offer.still_online.is_(still_online))
-    if status:
-        statuses = [s for s in status.split(",") if s in OFFER_STATUSES]
-        if statuses:
-            query = query.filter(Offer.status.in_(statuses))
-    if source:
-        query = query.filter(Offer.source == source)
-    if company:
-        query = query.filter(Offer.company.ilike(f"%{escape_like(company)}%", escape="\\"))
-    if search:
-        like = f"%{escape_like(search)}%"
-        query = query.filter(
-            or_(
-                Offer.title.ilike(like, escape="\\"),
-                Offer.company.ilike(like, escape="\\"),
-                Offer.description.ilike(like, escape="\\"),
-            )
-        )
+    query = _filtrer_par_criteres_communs(query, status=status, source=source, company=company, search=search)
 
     offres = query.all()
     for offre in offres:
@@ -233,6 +231,7 @@ def update_offer(offer_id: int, update: OfferUpdate, db: Session = Depends(get_d
         raise HTTPException(404, "Offre introuvable")
 
     status_change = None
+    relance_consignee = False
     if update.status is not None:
         if update.status not in OFFER_STATUSES:
             raise HTTPException(400, f"Statut inconnu : {update.status}")
@@ -242,6 +241,13 @@ def update_offer(offer_id: int, update: OfferUpdate, db: Session = Depends(get_d
             offer.status_history = history
             status_change = (offer.status, update.status)
             offer.status = update.status
+        elif update.nouvelle_relance and update.status == "relancee":
+            # Deuxième relance : le statut ne change pas, mais elle compte —
+            # c'est elle qui fait passer l'offre en « sans réponse, à classer ? ».
+            history = list(offer.status_history or [])
+            history.append({"status": "relancee", "date": local_now().isoformat(), "par": "utilisateur"})
+            offer.status_history = history
+            relance_consignee = True
     if update.checklist is not None:
         # Fusion avec l'existant : cocher une étape n'en décoche aucune autre.
         # Seules les étapes connues sont retenues, en booléens — la checklist
@@ -277,6 +283,9 @@ def update_offer(offer_id: int, update: OfferUpdate, db: Session = Depends(get_d
         avant, apres = (STATUS_LABELS.get(c, c) for c in status_change)
         log_event(db, "statut", f"« {offer.title} » ({offer.company or 'entreprise inconnue'}) : "
                                 f"{avant} → {apres}", offer.id)
+    if relance_consignee:
+        log_event(db, "statut", f"« {offer.title} » ({offer.company or 'entreprise inconnue'}) : "
+                                "nouvelle relance consignée", offer.id)
     return _offer_detail(db, offer)
 
 

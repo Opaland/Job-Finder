@@ -34,6 +34,15 @@ MESSAGE_SCAN_AILLEURS = (
 )
 
 
+class ScanDejaEnCours(RuntimeError):
+    """Un autre scan tourne : celui-ci est IGNORÉ, ce n'est pas une panne.
+
+    Sous-classe de RuntimeError pour les appelants historiques ; la CLI et le
+    planificateur n'attrapent qu'elle, pour qu'une vraie erreur d'exécution ne
+    soit plus rapportée comme un simple « scan ignoré » (code de sortie 0).
+    """
+
+
 def _essayer_de_verrouiller(descripteur: int) -> bool:
     """Verrou exclusif non bloquant. True si obtenu, False s'il est déjà pris."""
     if fcntl is not None:
@@ -62,17 +71,22 @@ def _deverrouiller(descripteur: int) -> None:
 
 
 @contextmanager
-def verrou_scan(chemin: Path = VERROU_SCAN):
+def verrou_scan(chemin: Path | None = None):
     """Prend le verrou de scan, ou lève `RuntimeError` s'il est tenu ailleurs.
 
     Le fichier n'est jamais supprimé : c'est le verrou posé dessus qui compte,
     et un processus tué le relâche automatiquement (fermeture du descripteur).
+
+    Sans `chemin`, c'est `VERROU_SCAN` LU À L'APPEL : un défaut d'argument le
+    figerait à l'import, et les tests ne pourraient plus l'écarter du vrai
+    `data/scan.lock` (voir tests/conftest.py).
     """
+    chemin = chemin or VERROU_SCAN
     chemin.parent.mkdir(parents=True, exist_ok=True)
     fichier = open(chemin, "a+b")
     try:
         if not _essayer_de_verrouiller(fichier.fileno()):
-            raise RuntimeError(MESSAGE_SCAN_AILLEURS)
+            raise ScanDejaEnCours(MESSAGE_SCAN_AILLEURS)
         try:
             yield
         finally:
@@ -81,7 +95,7 @@ def verrou_scan(chemin: Path = VERROU_SCAN):
         fichier.close()
 
 
-def verrou_disponible(chemin: Path = VERROU_SCAN) -> bool:
+def verrou_disponible(chemin: Path | None = None) -> bool:
     """True si un scan peut démarrer maintenant (aucun autre processus n'en fait).
 
     Sert à répondre tout de suite à l'utilisateur ; le verrou définitif est
@@ -90,5 +104,5 @@ def verrou_disponible(chemin: Path = VERROU_SCAN) -> bool:
     try:
         with verrou_scan(chemin):
             return True
-    except RuntimeError:
+    except ScanDejaEnCours:
         return False

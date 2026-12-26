@@ -126,3 +126,15 @@ def test_deverrouiller_utilise_msvcrt_si_fcntl_absent(tmp_path, monkeypatch):
         assert os.lseek(fichier.fileno(), 0, 1) == 0
     finally:
         fichier.close()
+
+
+def test_les_tests_ne_touchent_jamais_le_vrai_verrou(tmp_path):
+    """Le garde-fou de conftest : sans argument, le verrou pris est celui du test."""
+    from app.config import DATA_DIR
+    from app.services import verrou
+
+    assert verrou.VERROU_SCAN != DATA_DIR / "scan.lock"
+    with verrou.verrou_scan():
+        assert verrou.verrou_disponible() is False              # c'est bien LUI qu'on tient
+        assert verrou.verrou_disponible(tmp_path / "autre.lock") is True
+    assert verrou.verrou_disponible() is True

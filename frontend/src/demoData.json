@@ -68,7 +68,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "Madame, Monsieur,\n\nTest Manager avec 15 ans d'expérience en qualité logicielle, dont 7 ans dédiés à l'édition de logiciels de santé en environnement ISO 13485 et IEC 62304, je suis particulièrement intéressé par votre poste de Test Manager. Piloter une équipe de testeurs sur une stratégie risk-based testing, avec automatisation Selenium/Playwright et tests API KarateDSL, correspond exactement à l'expertise que j'ai construite mission après mission dans ce secteur exigeant.\n\nChez Maela, éditeur de logiciels de santé en SaaS, j'ai encadré une équipe de 8 testeurs répartis par squad et endossé le rôle d'Incident Manager en production. J'y ai déployé une stratégie de test interprojets combinant tests API (KarateDSL) et tests IHM (Cucumber/Selenium/Cypress) sur Web et Mobile, industrialisée via GitLab CI/CD. J'ai piloté les mises en production hebdomadaires en conformité ISO 13485, avec Jira Software/Service Desk et Squash TM comme référentiels, et j'ai été référent sur ces deux outils pour l'ensemble des équipes. Résultat concret : -60 % de bugs en production et une dette technique divisée par 2,5 (de 900 à 350 points) — la preuve qu'une gouvernance qualité rigoureuse, associée à une automatisation bien pensée, produit des résultats mesurables.\n\nCette expérience s'inscrit dans un parcours plus large où j'ai toujours occupé ce rôle de bâtisseur de processus de test dans le secteur santé : chez Maincare Solutions, j'ai fait grandir une cellule qualité de 1 à 4 collaborateurs sur un DPI, en environnement Agile/Scrum, avec Risk-Based Testing et Session Based Testing. Plus récemment, chez Softway Medical, j'ai pris la direction fonctionnelle de la QA sur 45 testeurs et 7 sites, en pilotant notamment la conformité IEC 62304 des processus de test automatisés E2E et API — une vision stratégique de la fonction QA que je peux aujourd'hui remettre au service d'une équipe opérationnelle de 6 testeurs, avec toute l'implication terrain que cela suppose.\n\nCe qui me porte dans ce métier, c'est cette conviction que le testeur est le dernier rempart entre le client et l'entreprise, garant que chaque fonctionnalité répond aux attentes des utilisateurs — une responsabilité d'autant plus forte dans le secteur de la santé, où la qualité logicielle est une obligation réglementaire autant qu'un engagement envers les patients et les professionnels de santé.\n\nRejoindre un éditeur de logiciels de santé à Lyon, où je pourrais mettre au service de votre équipe mon expérience du risk-based testing, de l'industrialisation de l'automatisation et du pilotage des releases en environnement normé, est une perspective qui me motive pleinement.\n\nJe serais ravi d'échanger avec vous pour vous expliquer comment mon profil pourrait répondre à vos attentes. Disponible pour un entretien à votre convenance, je reste à votre disposition pour toute information complémentaire.\n\nDans l'attente de vous rencontrer, je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.\n\nCédric Moretti",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 4,
@@ -138,7 +139,8 @@
    "favorite": true,
    "notes": "Postulé le 22/08 — relance prévue le 29/08. Contact : cabinet, Mme Durand.",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 3,
@@ -208,7 +210,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 2,
@@ -278,7 +281,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 5,
@@ -354,7 +358,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 6,
@@ -430,7 +435,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   }
  ],
  "profile": {
@@ -559,8 +565,11 @@
   "weekly_goal": 5,
   "search_queries": [
    "test manager",
+   "responsable recette",
+   "responsable qualification",
+   "qualité logicielle",
    "QA",
-   "responsable test",
+   "assurance qualité",
    "testeur",
    "quality assurance"
   ]
@@ -1323,6 +1332,180 @@
    "new_count": 5,
    "seen_count": 244,
    "error_count": 1
+  }
+ ],
+ "pistes": [
+  {
+   "id": 1,
+   "organisation": "Éditeur Exemple SAS",
+   "type_organisation": "editeur",
+   "personne_nom": "Camille Exemple",
+   "personne_role": "Directrice qualité",
+   "personne_lien": "https://exemple.fr/profil/camille-exemple",
+   "personne_email": "camille@exemple.fr",
+   "personne_telephone": "",
+   "origine": "Ancienne collègue",
+   "canal": "linkedin",
+   "statut": "contacte",
+   "interaction_il_y_a": 12,
+   "action_il_y_a": null,
+   "next_action_note": null,
+   "notes": "Piste fictive de démonstration. Elle monte une équipe QA et cherche quelqu'un pour la structurer.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 14,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 12,
+     "interaction": "message",
+     "texte": "Message LinkedIn"
+    },
+    {
+     "il_y_a": 12,
+     "statut": "contacte"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "organisation": "Cabinet Fictif Recrutement",
+   "type_organisation": "cabinet",
+   "personne_nom": "Sam Démo",
+   "personne_role": "Consultant IT",
+   "personne_lien": "",
+   "personne_email": "sam@exemple.fr",
+   "personne_telephone": "",
+   "origine": "Approche directe",
+   "canal": "telephone",
+   "statut": "echange",
+   "interaction_il_y_a": 80,
+   "action_il_y_a": null,
+   "next_action_note": null,
+   "notes": "Piste fictive. Premier échange cordial, pas de mission ouverte à l'époque.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 85,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 80,
+     "interaction": "echange",
+     "texte": "Appel de 20 minutes"
+    },
+    {
+     "il_y_a": 80,
+     "statut": "echange"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "organisation": "Client Final Exemple",
+   "type_organisation": "client_final",
+   "personne_nom": "Alex Modèle",
+   "personne_role": "DSI adjoint",
+   "personne_lien": "",
+   "personne_email": "",
+   "personne_telephone": "",
+   "origine": "Meetup",
+   "canal": "rencontre",
+   "statut": "besoin_identifie",
+   "interaction_il_y_a": 4,
+   "action_il_y_a": 0,
+   "next_action_note": "Envoyer le CV adapté",
+   "notes": "Piste fictive. Un poste de responsable des tests devrait s'ouvrir au prochain trimestre.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 20,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 4,
+     "interaction": "echange",
+     "texte": "Discussion après le meetup"
+    },
+    {
+     "il_y_a": 4,
+     "statut": "besoin_identifie"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "organisation": "Pure Player Test Exemple",
+   "type_organisation": "pure_player_test",
+   "personne_nom": "",
+   "personne_role": "",
+   "personne_lien": "",
+   "personne_email": "",
+   "personne_telephone": "",
+   "origine": "Candidature spontanée",
+   "canal": "",
+   "statut": "a_contacter",
+   "interaction_il_y_a": null,
+   "action_il_y_a": -3,
+   "next_action_note": "Trouver le bon interlocuteur",
+   "notes": "Piste fictive.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 2,
+     "statut": "a_contacter"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "organisation": "ESN Démo Conseil",
+   "type_organisation": "esn",
+   "personne_nom": "Dominique Exemple",
+   "personne_role": "Practice manager test",
+   "personne_lien": "",
+   "personne_email": "dominique@exemple.fr",
+   "personne_telephone": "",
+   "origine": "Cooptation",
+   "canal": "email",
+   "statut": "en_process",
+   "interaction_il_y_a": 2,
+   "action_il_y_a": -4,
+   "next_action_note": "Entretien avec le client",
+   "notes": "Piste fictive. Cooptation par un ancien collègue.",
+   "offres_liees": [
+    5
+   ],
+   "historique": [
+    {
+     "il_y_a": 30,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 25,
+     "interaction": "message",
+     "texte": ""
+    },
+    {
+     "il_y_a": 25,
+     "statut": "contacte"
+    },
+    {
+     "il_y_a": 9,
+     "interaction": "echange",
+     "texte": "Premier entretien"
+    },
+    {
+     "il_y_a": 9,
+     "statut": "en_process"
+    },
+    {
+     "il_y_a": 2,
+     "interaction": "echange",
+     "texte": "Point d'étape"
+    }
+   ]
   }
  ]
 }

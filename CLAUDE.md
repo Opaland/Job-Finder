@@ -10,7 +10,8 @@ Application **locale et mono-utilisateur** de recherche d'emploi QA pour Cédric
 # Backend (depuis backend/) — Windows : remplacer par venv\Scripts\python
 python -m pytest tests/ -q              # tests (obligatoire avant tout push)
 python -m uvicorn app.main:app --port 8000
-python -m app.cli scan                  # scan + digest sans interface
+python -m app.cli scan                  # scan + digest + rappel de la veille, sans interface
+python -m app.cli rappel                # rappel des échéances de demain (idempotent)
 python -m app.cli sources               # diagnostic des sources (OK / SUSPECT / KO)
 python -m app.cli sources --brut        # + fige les réponses dans data/diagnostic/
 
@@ -52,18 +53,24 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   mal le fait **échouer**.
 - `python scripts/revue_ia.py` — revue du diff par la session Claude locale (check-list du
   projet, sortie JSON en français). `node scripts/smoke_ui.mjs` — parcours navigateur des
-  7 onglets (Playwright). `python scripts/mesures.py [n]` — chronomètre les opérations
+  9 onglets (Playwright). `python scripts/mesures.py [n]` — chronomètre les opérations
   coûteuses sur n offres générées (alerte au-delà d'une seconde).
   `python scripts/mutation.py [modules]` — test de mutation : injecte des fautes
   plausibles et vérifie que la suite les attrape. Repères actuels (Sprint 61, complétés
-  le 07/12) : scoring 97 % (95/98 — 3 mutants équivalents vérifiés à la main : avec
-  `scoring_weights` tous à 0, le barème s'annule quel que soit son dénominateur de
-  repli ; `_BASE_MAX[key]` ne vaut jamais 0 pour les six critères réels, son repli ne
-  s'exécute jamais ; `min(100.0, …)` n'est jamais atteint, chaque critère étant déjà
-  plafonné à son propre maximum — la somme des parts repondérées vaut 100 par
-  construction), textutils 94 % (16/17 — 1 mutant équivalent vérifié à la main :
-  `titles_similar` avec un seul intitulé vide retombe sur `False` de toute façon via
-  `difflib.SequenceMatcher`, dont le ratio avec une chaîne vide est toujours 0),
+  le 07/12 ; scoring remesuré le 26/12 après recalibrage) : scoring 97 % (124/128 — 4
+  mutants équivalents vérifiés à la main : ligne 383
+  `sum(weights.values()) or 1` muté en `or 2` — avec `scoring_weights` tous à 0, le
+  barème s'annule quel que soit son dénominateur de repli ; ligne 390 `if _BASE_MAX[key]
+  else 0` muté en `else 1` — `_BASE_MAX[key]` ne vaut jamais 0 pour les six critères
+  réels, son repli ne s'exécute jamais ; ligne 473 `min(100.0, …)` muté en
+  `min(101.0, …)` — jamais atteint, chaque critère étant déjà plafonné à son propre
+  maximum, la somme des parts repondérées valant 100 par construction ; ligne 473
+  `round(…, 1)` muté en `round(…, 2)` — indifférent depuis que le score additionne les
+  points déjà arrondis à une décimale du détail), textutils 94 %
+  (16/17 — 1 mutant équivalent vérifié à la main : ligne 93 `titles_similar`, le `or`
+  de `not ca or not cb` muté en `and` — avec un seul intitulé vide, retombe sur `False`
+  de toute façon via `difflib.SequenceMatcher`, dont le ratio avec une chaîne vide est
+  toujours 0),
   diagnostic 100 %, verrou 100 %, scan 96 % (80/83 — 3 mutants équivalents vérifiés à
   la main, dont un confirmé par test manuel : SQLAlchemy réabsorbe un `None` explicite
   dans le défaut `""` de la colonne, ce qui rend `raw.description or ""` indifférent à
@@ -76,9 +83,17 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   test_justificatif.py), marche 91 % (91/100 — 9 mutants équivalents vérifiés à la
   main : limites de plausibilité salariale qui retombent de toute façon hors bornes
   dans les deux cas, `title`/`description` jamais `None` en pratique, `or 0` déjà
-  garanti ailleurs). Un survivant = une ligne cassable sans que rien ne le signale —
-  les huit modules du projet sont désormais mesurés, chaque survivant restant
-  documenté comme équivalent (preuve à la main, pas une excuse).
+  garanti ailleurs), sauvegarde 90 % (47/52 — 5 équivalents ; mesuré depuis l'audit complet du 12/12, qui y a
+  corrigé 2 vrais trous : la purge des copies de sécurité ne vérifiait pas que les
+  copies gardées sont les plus RÉCENTES, et l'assertion de test comparait leur nombre
+  à la constante du code testé ; module étendu le 26/12 avec la sauvegarde
+  automatique — mutants équivalents vérifiés à la main : `delete=False`→`True` sur le
+  fichier temporaire de `creer_sauvegarde` et des `unlink(missing_ok=True)`→`False`
+  sur des fichiers qui existent toujours à cet endroit, ou dont l'erreur est de toute
+  façon absorbée par le `except OSError` voisin). Un survivant =
+  une ligne cassable sans que rien ne le signale — les neuf modules du projet sont
+  désormais mesurés, chaque survivant restant documenté comme équivalent (preuve à
+  la main, pas une excuse).
 - Skills projet : `/verif` (vérification + correction jusqu'au vert), `/revue` (agent
   `revue-jobfinder` + revue IA, applique les correctifs), `/smoke` (test navigateur réel).
 - **Panel de relecteurs** (`.claude/agents/`), à lancer en parallèle pour un audit large —
@@ -89,7 +104,8 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   `ergonome-de-l-interface` (parcours, états vides, accessibilité, mobile),
   `exploitant-de-la-machine` (démarrage, tâche planifiée, sauvegardes, pannes silencieuses),
   `recruteur-lyonnais` (le seul qui juge la raison d'être : est-ce que ça aide vraiment à
-  décrocher le poste ?). **Coûteux** (8 agents en parallèle, ~100k tokens chacun) : réservé à
+  décrocher le poste ?). Hors panel, à lancer seul : `chasseur-de-tetes` (juge le marché
+  caché et le module Pistes). **Coûteux** (8 agents en parallèle, ~100k tokens chacun) : réservé à
   un audit explicitement demandé comme global/complet, pas le réflexe par défaut pour vérifier
   un point précis — voir « Discipline de consommation » ci-dessous.
 - Les règles détaillées vivent dans `.claude/rules/` (backend, frontend, qualité) : helpers
@@ -122,7 +138,7 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
 ## Architecture
 
 - `backend/app/connectors/` — un fichier par site d'emploi (France Travail, Adzuna, JSearch,
-  WTTJ, APEC, HelloWork). **État réel au dernier relevé** : APEC (~181 offres) et HelloWork
+  WTTJ, APEC, HelloWork, Free-Work). **État réel au dernier relevé** : Free-Work répond sans clé (API JSON publique, annonces entières) ; APEC (~181 offres) et HelloWork
   (~57) répondent sans clé ; WTTJ est en panne (403, clé Algolia publique invalide et plus
   exposée par le site) ; les trois autres attendent leurs clés dans `.env`. L'APEC tronque
   ses descriptions à 283 caractères et refuse la page de détail (401) — ce n'est pas un bug
@@ -132,14 +148,45 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
   (connectors/base.py) fige les réponses réelles pour en faire des fixtures.
 - `backend/app/services/diagnostic.py` — « que renvoie vraiment chaque source ? ». Détecte la
   source qui *réussit à vide* (champ manquant sur toutes les offres), invisible pendant un scan.
+- `backend/app/services/sauvegarde.py` — sauvegarde/restauration. `sauvegarde_automatique()` est
+  appelée par `run_full_scan()` après chaque scan réussi : au plus une par jour, dans
+  `settings.backup_dir` (défaut `data/sauvegardes`, `BACKUP_DIR` du .env), vérifiée
+  (`PRAGMA integrity_check`) AVANT la rotation (7 quotidiennes + 1/semaine sur 8 semaines,
+  fonction pure `sauvegardes_a_garder()`). Elle ne lève jamais (échec → journal d'activité, type
+  `sauvegarde`, relu par `etat_sauvegardes()` pour l'alerte de l'onglet Sources) et la rotation ne
+  touche que les fichiers au motif strict `MOTIF_AUTO`.
+- `sources_en_panne()` (services/diagnostic.py) — panne durable = 3 scans terminés consécutifs en
+  échec (erreurs et 0 offre) d'une source activée ; exposée par `/api/sources` (`en_panne`) et par
+  la clé `sources_en_panne` du digest (tableau de bord + email).
 - `backend/app/services/scoring.py` — score 0-100 déterministe et expliqué (breakdown en
   français). Toute modification doit passer par `rescore_offer()` (services/scan.py), utilisé par
   le scan, le recalcul global et l'enrichissement.
+  `SCORING_VERSION` (scoring.py) est à **incrémenter à chaque changement qui modifie les
+  scores** : au démarrage suivant, `mettre_a_niveau_scores()` (seeding.py) recalcule toutes
+  les offres en base. Une pépite (`digest.gems`, `estPepite` côté front) = score ≥
+  `GEM_SCORE` ET score confirmé (annonce ≥ 400 caractères ou avis IA).
 - `backend/app/services/claude_ai.py` — IA via la CLI locale `claude` (session Claude Code de
   l'utilisateur, AUCUNE clé API Anthropic). Toujours prévoir le fallback CLI absente.
+- `backend/app/services/rappels.py` — rappel de la veille (entretiens/actions de demain). Deux
+  déclencheurs : l'appli web à 18 h (`scheduler.py`) et `cli scan`/`cli rappel` (donc `scan.bat`
+  à 07h25) ; tous passent par `envoyer_rappel_une_fois()`, qui mémorise l'envoi dans le journal
+  d'activité (type `rappel`, empreinte du contenu) — pas de nouvelle colonne, pas de doublon.
+  La route `POST /api/digests/reminder` reste un envoi forcé (test manuel).
+- `backend/app/services/digest.py` — digest + email du matin. `applications_this_week()` est LE
+  comptage des candidatures de la semaine (jauge ET bilan) ; `classer_en_attente()` sépare
+  « à relancer » de « sans réponse — à classer ? » (2 relances ou 30 j de silence : suggestion,
+  jamais de changement de statut) ; une offre non traitée hors ligne n'est plus suggérée.
 - `backend/app/services/scan.py` — orchestration. Règle absolue : **un scan ne ferme, ne
   supprime ni ne change jamais le statut d'une offre** ; disparition à la source =
   `still_online=False` seulement.
+- `backend/app/services/pistes.py` + `routers/pistes.py` — « Pistes », le marché caché (réseau,
+  cabinets, approche directe, candidatures spontanées). `pistes_a_traiter(db, maintenant)` ne
+  fait que SUGGÉRER (action datée due, relance à 10 j une seule fois, reprise à 75 j pour une
+  piste dormante ou un cabinet) : même règle que le scan, aucun statut ne change sans
+  l'utilisateur. Les interactions de l'historique alimentent le justificatif France Travail
+  (`demarches_reseau()`). Pas un CRM : le but est la prochaine action.
+  Mutation (`python scripts/mutation.py pistes`) : 95 % (40/42 — 2 équivalents vérifiés à la
+  main : `>` → `>=` ne fait que réaffecter une date égale à elle-même).
 - `backend/seed/` — profil initial (CV, lettre type) chargé au premier démarrage.
 - `frontend/src/demoApi.js` + `demoData.json` — mode démo GitHub Pages (`VITE_DEMO=1`), API
   simulée en mémoire ; toute nouvelle route API doit y être simulée ou renvoyer le message

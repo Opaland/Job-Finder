@@ -10,6 +10,7 @@ const KEY_HELP = {
   wttj: 'Sans clé. En cas d’erreur 4xx, mettre à jour WTTJ_ALGOLIA_API_KEY dans .env (README §3.4)',
   apec: 'Sans clé (service non officiel du site apec.fr) — peut casser si le site change',
   hellowork: 'Sans clé (lecture du site) — peut casser si le site change',
+  freework: 'Sans clé (API publique de free-work.com) — ESN, missions et CDI de l’IT, descriptions complètes',
 }
 
 // Date locale au format AAAA-MM-JJ. toISOString() donnerait l'UTC : entre
@@ -17,6 +18,17 @@ const KEY_HELP = {
 const jourISO = (decalage = 0) => {
   const d = new Date(Date.now() + decalage * 86400000)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// « aujourd'hui à 07:31 », « hier à 07:31 », sinon la date complète.
+const quand = (iso) => {
+  const d = new Date(iso)
+  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const jour = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const ecart = Math.round((jour(new Date()) - jour(d)) / 86400000)
+  if (ecart === 0) return `aujourd'hui à ${heure}`
+  if (ecart === 1) return `hier à ${heure}`
+  return `le ${d.toLocaleDateString('fr-FR')} à ${heure}`
 }
 
 export default function Sources() {
@@ -101,10 +113,17 @@ export default function Sources() {
                       : <span className="ok">Sans clé</span>}
                   </td>
                   <td>
+                    {s.en_panne && (
+                      <div className="error-text" style={{ marginBottom: 4 }}>
+                        <b>🚨 En panne depuis {s.en_panne.scans} scans (depuis le {s.en_panne.depuis})</b>
+                        {' '}— {s.en_panne.derniere_erreur}
+                        <br />Que faire : {s.en_panne.conseil}.
+                      </div>
+                    )}
                     {stats ? (
                       <>
                         {stats.fetched ?? 0} récupérée(s), {stats.new ?? 0} nouvelle(s)
-                        {stats.errors?.length > 0 && (
+                        {stats.errors?.length > 0 && stats.errors[0] !== s.en_panne?.derniere_erreur && (
                           <div className="error-text">{stats.errors[0]}</div>
                         )}
                         {stats.champs_vides?.length > 0 && (
@@ -282,10 +301,40 @@ export default function Sources() {
         <h2>Sauvegarde</h2>
         <p className="hint" style={{ marginTop: 0 }}>
           Toutes tes données (offres, statuts, notes, lettres) vivent dans une base locale
-          (<code>data/jobfinder.db</code>). Télécharge une copie régulièrement — la restauration
-          se fait juste en dessous, sans arrêter l'application (une copie de sécurité de la base
-          actuelle est créée avant).
+          (<code>data/jobfinder.db</code>). Une sauvegarde automatique est faite une fois par jour,
+          après le scan (7 quotidiennes + 1 par semaine sur 8 semaines sont conservées). La
+          restauration se fait juste en dessous, sans arrêter l'application (une copie de sécurité
+          de la base actuelle est créée avant).
         </p>
+        {data.sauvegardes && (
+          <>
+            <p className={data.sauvegardes.alerte ? 'error-text' : undefined} style={{ marginTop: 0 }}>
+              {data.sauvegardes.alerte && <b>⚠️ </b>}
+              {data.sauvegardes.derniere ? (
+                <>
+                  Dernière sauvegarde automatique : <b>{quand(data.sauvegardes.derniere)}</b>
+                  {' '}({data.sauvegardes.nombre} conservée{data.sauvegardes.nombre > 1 ? 's' : ''} dans{' '}
+                  <code>{data.sauvegardes.dossier}</code>)
+                  {data.sauvegardes.perimee && ' — elle date de plus de 3 jours : lance un scan, ou vérifie que le scan quotidien tourne.'}
+                </>
+              ) : (
+                <>
+                  Aucune sauvegarde automatique pour l'instant — la première sera faite après le
+                  prochain scan, dans <code>{data.sauvegardes.dossier}</code>.
+                </>
+              )}
+              {data.sauvegardes.echec && <><br /><b>{data.sauvegardes.echec}</b></>}
+            </p>
+            {data.sauvegardes.meme_disque && (
+              <p className="hint" style={{ marginTop: 0 }}>
+                ⚠️ Ces sauvegardes sont sur le <b>même disque</b> que la base : elles protègent d'une
+                fausse manœuvre ou d'une base abîmée, pas d'une panne de disque. Pour ça, indique un
+                dossier synchronisé (OneDrive, NAS, clé USB) dans <code>BACKUP_DIR</code> du fichier
+                .env, ou télécharge une copie de temps en temps.
+              </p>
+            )}
+          </>
+        )}
         <button
           className="secondary"
           onClick={() => {

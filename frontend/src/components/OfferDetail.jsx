@@ -20,6 +20,18 @@ export default function OfferDetail({ offerId, onClose }) {
   const [simulation, setSimulation] = useState(null)   // { echange: [], tour, reponse }
   const showToast = useToast()
 
+  // navigator.clipboard exige un contexte sécurisé (HTTPS ou localhost) : sur
+  // le réseau local via l'IP du PC en http://, l'appel lève avant tout toast —
+  // sans ce garde, le clic sur « Copier » ne fait rien, sans aucun message.
+  const copier = async (texte, messageOk) => {
+    try {
+      await navigator.clipboard.writeText(texte)
+      showToast(messageOk)
+    } catch {
+      showToast('Copie impossible depuis cette page — sélectionne le texte à la main.', true)
+    }
+  }
+
   // Mécanique commune des générations IA et de l'enrichissement : une seule à la
   // fois, toast de succès ou d'erreur (en démo, l'API simulée explique la limite).
   const runAction = async (name, action, successMessage) => {
@@ -61,7 +73,14 @@ export default function OfferDetail({ offerId, onClose }) {
       "Tu as une simulation d'entretien en cours, non enregistrée — continuer l'effacera "
       + 'définitivement. Continuer ?'
     )
-  const tryClose = () => { if (confirmerPerteSimulation()) onClose() }
+  // Échap ferme le tiroir sans que le champ en cours perde le focus : on le lui
+  // retire d'abord, pour que son enregistrement (onBlur) parte — sinon la note
+  // ou la lettre en cours de frappe était perdue sans un mot.
+  const tryClose = () => {
+    if (!confirmerPerteSimulation()) return
+    document.activeElement?.blur?.()
+    onClose()
+  }
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') tryClose() }
@@ -215,7 +234,7 @@ export default function OfferDetail({ offerId, onClose }) {
           {letter && (
             <button
               className="secondary"
-              onClick={() => { navigator.clipboard.writeText(letter); showToast('Lettre copiée dans le presse-papiers.') }}
+              onClick={() => copier(letter, 'Lettre copiée dans le presse-papiers.')}
             >
               Copier la lettre
             </button>
@@ -259,6 +278,10 @@ export default function OfferDetail({ offerId, onClose }) {
                   <span className="hint">{formatDate(v.date)} · {v.par}</span>
                   <button className="secondary" style={{ padding: '2px 8px', fontSize: 13 }}
                     onClick={async () => {
+                      if (letter !== (offer.cover_letter || '') && !window.confirm(
+                        'La lettre en cours contient des modifications non enregistrées : '
+                        + 'restaurer cette version va les remplacer. Continuer ?'
+                      )) return
                       try {
                         const maj = await api.restoreLetter(offer.id, i)
                         setOffer(maj)
@@ -306,10 +329,7 @@ export default function OfferDetail({ offerId, onClose }) {
             <div className="actions-row" style={{ marginTop: 10 }}>
               <button
                 className="secondary"
-                onClick={() => {
-                  navigator.clipboard.writeText(`Objet : ${emailDraft.objet}\n\n${emailDraft.corps}`)
-                  showToast('Email copié dans le presse-papiers.')
-                }}
+                onClick={() => copier(`Objet : ${emailDraft.objet}\n\n${emailDraft.corps}`, 'Email copié dans le presse-papiers.')}
               >
                 Copier
               </button>
@@ -340,7 +360,7 @@ export default function OfferDetail({ offerId, onClose }) {
           {prep && (
             <button
               className="secondary"
-              onClick={() => { navigator.clipboard.writeText(prep); showToast('Fiche copiée dans le presse-papiers.') }}
+              onClick={() => copier(prep, 'Fiche copiée dans le presse-papiers.')}
             >
               Copier la fiche
             </button>
@@ -422,7 +442,7 @@ export default function OfferDetail({ offerId, onClose }) {
           </button>
           {offer.ats_reformulation && (
             <button className="secondary"
-              onClick={() => { navigator.clipboard.writeText(offer.ats_reformulation); showToast('Reformulation copiée.') }}>
+              onClick={() => copier(offer.ats_reformulation, 'Reformulation copiée.')}>
               Copier
             </button>
           )}

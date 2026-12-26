@@ -21,8 +21,11 @@ from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
+from sqlalchemy.orm import Session
+
 from ..connectors import ALL_CONNECTORS
 from ..connectors.base import AUCUNE_OFFRE, capture_reponses, resume_erreur
+from ..models import Profile, ScanRun
 
 logger = logging.getLogger("jobfinder.diagnostic")
 
@@ -185,3 +188,77 @@ def rapport_texte(resultats: list[dict]) -> str:
         lignes.append("Une source « suspecte » est le cas à traiter en priorité : elle ne fait pas de "
                       "bruit, elle fait juste manquer des offres.")
     return "\n".join(lignes)
+
+
+# --- Panne durable (issue #76) -------------------------------------------------
+
+# Nombre de scans CONSÉCUTIFS en échec à partir duquel une source n'est plus
+# « en erreur passagère » mais « en panne » : trois, pour qu'un site
+# indisponible un matin ne déclenche rien.
+SEUIL_PANNE = 3
+# Portée de l'historique relu (même borne que `dernier_resultat` de /api/sources).
+SCANS_OBSERVES = 120
+CONSEIL_PANNE = "désactive cette source dans Sources & réglages ou corrige sa clé"
+
+
+def scan_en_echec(source_stat: dict | None) -> bool | None:
+    """Ce scan compte-t-il comme un échec de la source ?
+
+    `True` : des erreurs ET aucune offre. `False` : la source a fonctionné.
+    `None` : ce scan ne dit rien d'elle (absente, désactivée ce jour-là, clé
+    non renseignée) — il ne rallonge ni n'interrompt une série d'échecs.
+    """
+    if not source_stat or source_stat.get("skipped") or source_stat.get("configured") is False:
+        return None
+    return bool(source_stat.get("errors")) and not source_stat.get("fetched", 0)
+
+
+def sources_en_panne(db: Session, seuil: int = SEUIL_PANNE, runs: list | None = None) -> list[dict]:
+    """Sources activées dont les `seuil` derniers scans (ou plus) ont tous échoué.
+
+    Distingue la panne installée (WTTJ et sa clé Algolia refusée) de l'erreur
+    d'un matin. Une source désactivée n'y figure jamais : la désactiver est
+    précisément l'une des deux façons de traiter l'alerte.
+
+    `runs` : scans terminés déjà chargés, du plus récent au plus ancien —
+    évite une seconde requête à l'appelant qui les a en main.
+    """
+    profil = db.get(Profile, 1)
+    activees = (profil.sources_enabled or {}) if profil else {}
+    if runs is None:
+        runs = (
+            db.query(ScanRun)
+            .filter(ScanRun.status == "termine")
+            .order_by(ScanRun.id.desc())
+            .limit(SCANS_OBSERVES)
+            .all()
+        )
+
+    pannes = []
+    for connecteur in ALL_CONNECTORS:
+        if not activees.get(connecteur.name, True):
+            continue
+        echecs = 0
+        debut = None
+        derniere_erreur = ""
+        for run in runs:
+            source_stat = (run.source_stats or {}).get(connecteur.name)
+            etat = scan_en_echec(source_stat)
+            if etat is None:
+                continue
+            if not etat:
+                break
+            if echecs == 0:
+                derniere_erreur = source_stat["errors"][0]
+            echecs += 1
+            debut = run.started_at
+        if echecs >= seuil:
+            pannes.append({
+                "name": connecteur.name,
+                "label": connecteur.label,
+                "scans": echecs,
+                "depuis": debut.strftime("%d/%m"),
+                "derniere_erreur": derniere_erreur,
+                "conseil": CONSEIL_PANNE,
+            })
+    return pannes

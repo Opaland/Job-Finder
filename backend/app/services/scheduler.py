@@ -15,6 +15,7 @@ from apscheduler.triggers.cron import CronTrigger
 from ..config import settings
 from ..database import SessionLocal
 from ..models import Profile
+from .verrou import ScanDejaEnCours
 
 logger = logging.getLogger("jobfinder.scheduler")
 
@@ -41,7 +42,7 @@ def _daily_job():
             # ça peut se voir — sans lui, l'absence d'email passe pour « rien de
             # nouveau aujourd'hui » plutôt que pour une panne d'envoi.
             log_event(db, "scan", "Scan quotidien terminé, mais l'email du digest n'a pas pu être envoyé.")
-    except RuntimeError as exc:
+    except ScanDejaEnCours as exc:
         logger.warning("Scan quotidien ignoré : %s", exc)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Scan quotidien en erreur")
@@ -51,12 +52,13 @@ def _daily_job():
 
 
 def _rappel_job():
-    from .rappels import envoyer_rappel
+    from .rappels import envoyer_rappel_une_fois
 
     db = SessionLocal()
     try:
-        envoye = envoyer_rappel(db)
-        logger.info("Rappel de la veille : %s", "envoyé" if envoye else "rien à signaler")
+        # « Une fois » : le scan planifié du matin (CLI) a pu l'envoyer déjà.
+        envoye = envoyer_rappel_une_fois(db)
+        logger.info("Rappel de la veille : %s", "envoyé" if envoye else "rien à envoyer")
     except Exception:  # noqa: BLE001
         logger.exception("Rappel de la veille en erreur")
     finally:

@@ -1,8 +1,8 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from .config import settings
 from .database import Base
@@ -64,6 +64,57 @@ STATUS_LABELS = {
     "fermee": "Fermée",
 }
 
+# --- Pistes : le marché caché (réseau, cabinets, approche directe) -----------
+# Statuts d'une piste. Même règle que pour les offres : seul l'utilisateur
+# change un statut — les relances ne sont que SUGGÉRÉES (services/pistes.py).
+PISTE_STATUTS = [
+    "a_contacter",
+    "contacte",
+    "echange",
+    "besoin_identifie",
+    "en_process",
+    "dormant",
+    "clos",
+]
+
+# Libellés affichés — miroir dans frontend/src/api.js (une source par langage,
+# égalité vérifiée par tests/test_pistes.py).
+PISTE_STATUT_LABELS = {
+    "a_contacter": "À contacter",
+    "contacte": "Contacté",
+    "echange": "Échange eu",
+    "besoin_identifie": "Besoin identifié",
+    "en_process": "En process",
+    "dormant": "Dormant",
+    "clos": "Clos",
+}
+
+PISTE_TYPES = {
+    "editeur": "Éditeur de logiciels",
+    "client_final": "Client final / DSI",
+    "esn": "ESN",
+    "pure_player_test": "Pure player du test",
+    "cabinet": "Cabinet de recrutement",
+    "transition": "Management de transition",
+    "autre": "Autre",
+}
+
+PISTE_CANAUX = {
+    "linkedin": "LinkedIn",
+    "email": "Email",
+    "telephone": "Téléphone",
+    "rencontre": "Rencontre",
+}
+
+# Interactions enregistrables d'un clic. Chacune est une démarche de recherche
+# d'emploi : elles alimentent le justificatif France Travail.
+PISTE_INTERACTIONS = {
+    "message": "Prise de contact",
+    "echange": "Échange",
+    "relance": "Relance",
+    "candidature_spontanee": "Candidature spontanée",
+}
+
 
 class Offer(Base):
     __tablename__ = "offers"
@@ -120,6 +171,22 @@ class Offer(Base):
 
     other_sources: Mapped[list] = mapped_column(JSON, default=list)
 
+    # Date de la tentative AUTOMATIQUE de récupération de la description
+    # complète au scan (une seule par offre : voir scan.enrichir_offres_courtes).
+    enrichment_tried_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+# Longueur à partir de laquelle une description est une annonce et non un
+# extrait — même valeur que scoring._DESCRIPTION_TROP_COURTE (un test le
+# vérifie) : en dessous, le critère « compétences » n'a pas pu être noté.
+DESCRIPTION_COMPLETE_MIN = 400
+
+# Calculée en SQL : la liste des offres peut la renvoyer sans charger la
+# description elle-même. Sert à la définition d'une pépite (digest.gems).
+Offer.description_complete = column_property(
+    func.length(Offer.description) >= DESCRIPTION_COMPLETE_MIN
+)
+
 
 class Profile(Base):
     """Profil unique de l'utilisateur (une seule ligne, id=1)."""
@@ -158,6 +225,10 @@ class Profile(Base):
     # Requêtes envoyées aux sites d'emploi à chaque scan ; None/vide = défauts des connecteurs.
     search_queries: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
+    # Version du barème avec laquelle les offres en base ont été scorées
+    # (voir scoring.SCORING_VERSION) : en retard, tout est recalculé au démarrage.
+    scoring_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=local_now, onupdate=local_now)
 
 
@@ -173,6 +244,46 @@ class Contact(Base):
     email: Mapped[str] = mapped_column(String(200), default="")
     phone: Mapped[str] = mapped_column(String(40), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=local_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=local_now, onupdate=local_now)
+
+
+class Piste(Base):
+    """Piste du marché caché : une organisation ciblée et, souvent, une personne.
+
+    Volontairement PAS un CRM : le but est la prochaine action. Distinct de
+    `Contact` (recruteur rattaché à l'entreprise d'une offre publiée).
+    """
+
+    __tablename__ = "pistes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organisation: Mapped[str] = mapped_column(String(200), index=True)
+    type_organisation: Mapped[str] = mapped_column(String(30), default="autre")
+
+    personne_nom: Mapped[str] = mapped_column(String(120), default="")
+    personne_role: Mapped[str] = mapped_column(String(120), default="")
+    personne_lien: Mapped[str] = mapped_column(Text, default="")   # ex. profil LinkedIn
+    personne_email: Mapped[str] = mapped_column(String(200), default="")
+    personne_telephone: Mapped[str] = mapped_column(String(40), default="")
+
+    # D'où vient le contact : ancien collègue, meetup, cooptation… (texte libre).
+    origine: Mapped[str] = mapped_column(String(120), default="")
+    canal: Mapped[str] = mapped_column(String(20), default="")      # clé de PISTE_CANAUX ou vide
+
+    statut: Mapped[str] = mapped_column(String(20), default="a_contacter", index=True)
+    derniere_interaction: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Mêmes noms que sur Offer : `actionDue()` (frontend/src/api.js) sert aux deux.
+    next_action_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    next_action_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+    # Offres existantes rattachées à cette piste : [id, …].
+    offres_liees: Mapped[list] = mapped_column(JSON, default=list)
+    # [{date, statut}] pour un changement de statut,
+    # [{date, interaction, texte}] pour une interaction (clé de PISTE_INTERACTIONS).
+    historique: Mapped[list] = mapped_column(JSON, default=list)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=local_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=local_now, onupdate=local_now)
 

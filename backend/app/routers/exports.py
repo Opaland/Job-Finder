@@ -7,7 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import OFFER_STATUSES, STATUS_LABELS, Offer, Profile, local_now
+from ..models import (
+    OFFER_STATUSES, PISTE_CANAUX, PISTE_STATUT_LABELS, PISTE_TYPES, STATUS_LABELS,
+    Offer, Piste, Profile, local_now,
+)
+from ..services.agenda import agenda_ics
 from ..services.justificatif import justificatif_pdf
 from ..services.journal import log_event
 from ..services.scan import find_twin, index_offres_connues, profile_to_dict, rescore_offer
@@ -34,6 +38,16 @@ def justificatif(
         content=contenu,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{nom}"'},
+    )
+
+
+@router.get("/agenda.ics")
+def agenda(db: Session = Depends(get_db)):
+    """Entretiens à venir et actions datées, à importer dans son agenda."""
+    return Response(
+        content=agenda_ics(db),
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="job-finder-agenda.ics"'},
     )
 
 
@@ -70,6 +84,36 @@ def export_csv(db: Session = Depends(get_db)):
         content="\ufeff" + tampon.getvalue(),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="job_finder_offres.csv"'},
+    )
+
+
+PISTES_CSV_COLONNES = [
+    "organisation", "type", "personne", "role", "lien", "email", "telephone", "origine",
+    "canal", "statut", "derniere_interaction", "prochaine_action", "note_action", "notes",
+]
+
+
+@router.get("/pistes.csv")
+def export_pistes_csv(db: Session = Depends(get_db)):
+    """Export CSV des pistes (même format que les offres : « ; », UTF-8 avec BOM)."""
+    def jour(moment):
+        return moment.strftime("%d/%m/%Y") if moment else ""
+
+    tampon = io.StringIO()
+    writer = csv.writer(tampon, delimiter=";", quoting=csv.QUOTE_MINIMAL)
+    writer.writerow(PISTES_CSV_COLONNES)
+    for p in db.query(Piste).order_by(Piste.organisation, Piste.id).all():
+        writer.writerow([cellule_sure(v) for v in (
+            p.organisation, PISTE_TYPES.get(p.type_organisation, p.type_organisation),
+            p.personne_nom, p.personne_role, p.personne_lien, p.personne_email,
+            p.personne_telephone, p.origine, PISTE_CANAUX.get(p.canal, p.canal),
+            PISTE_STATUT_LABELS.get(p.statut, p.statut), jour(p.derniere_interaction),
+            jour(p.next_action_date), p.next_action_note or "", p.notes,
+        )])
+    return Response(
+        content="\ufeff" + tampon.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="job_finder_pistes.csv"'},
     )
 
 

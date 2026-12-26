@@ -47,20 +47,23 @@ Tout est modifiable dans l'onglet **Profil & CV**.
 
 | Fonction | Détail |
 |---|---|
-| **Scan multi-sites** | France Travail, Adzuna, JSearch (LinkedIn/Indeed via Google for Jobs), Welcome to the Jungle, APEC, HelloWork — état réel de chacune en §3.4 et §10 |
-| **Classement 0-100** | Adéquation du titre (40), compétences du CV citées (25), séniorité (10), localisation Lyon/remote (15), contrat (5), secteur connu (5). Postes hors QA plafonnés à 20, juniors/stages à 30 |
+| **Scan multi-sites** | France Travail, Adzuna, JSearch (LinkedIn/Indeed via Google for Jobs), Welcome to the Jungle, APEC, HelloWork, Free-Work — état réel de chacune en §3.4 et §10 |
+| **Classement 0-100** | Adéquation du titre (40), compétences du CV citées (25), séniorité (10), localisation Lyon/remote (15), contrat (5), secteur connu (5). Postes hors QA plafonnés à 20, juniors/stages à 30. Quand la source ne donne qu'un extrait (moins de 400 caractères), les compétences ne sont pas notées et les autres critères sont repondérés : une annonce n'est plus pénalisée parce que le site la tronque. Après un changement de barème, les offres déjà en base sont recalculées toutes seules au démarrage |
+| **Tri du matin** | Bouton « ⚡ Trier les nouvelles » : les offres jamais ouvertes défilent une à une, une touche par décision (P à postuler, V vue, X écarter, Z annuler) |
+| **Pistes (marché caché)** | Onglet dédié au réseau, aux cabinets et aux candidatures spontanées : qui contacter, qui relancer (10 jours), quel cabinet reprendre (75 jours). Les pistes à traiter apparaissent dans le point du jour et dans le justificatif France Travail |
+| **Agenda** | « 📅 Mettre dans mon agenda » : entretiens et actions datées (offres et pistes) dans un fichier `.ics` pour Google Agenda, Outlook ou le téléphone |
 | **Affinage IA** | Ta session locale Claude Code donne un avis (0-100 + justification) sur les meilleures offres ; le score final est la moyenne règles/IA |
 | **« Pourquoi ce score ? »** | Chaque offre affiche le détail de son score, critère par critère |
 | **Dédoublonnage** | Une même offre vue sur deux sites = une seule fiche (les autres sources sont listées dessus) |
 | **Statuts** | Nouvelle → Vue → À postuler → Postulée → Relancée → Entretien → Refusée / Fermée — **modifiés uniquement par toi** |
-| **Point quotidien** | Scan automatique chaque matin (07:30 par défaut) + tableau de bord + email récapitulatif (pépites, relances, objectif hebdo) |
+| **Point quotidien** | Scan automatique chaque matin (07:30 par défaut) + tableau de bord + email récapitulatif (entretiens à venir en tête, pépites, relances, candidatures sans réponse à classer, objectif hebdo) |
 | **Lettres de motivation** | Génération d'une lettre adaptée à l'offre (Claude local), éditable, copiable, export Word |
 | **Préparation d'entretien** | Fiche générée par Claude : pitch, points forts face à l'annonce, questions probables, vigilances, questions à poser |
 | **Pipeline Kanban** | Colonnes par statut, cartes en glisser-déposer |
 | **Statistiques** | KPI, activité 30 jours, pipeline, sources, distribution des scores, réactivité des entreprises (délais de réponse) |
-| **Pépites & objectif** | Offres score ≥ 80 mises en avant partout ; objectif de candidatures hebdomadaire avec jauge. *Seuil abaissé de 85 à 80 (§10) : le marché QA lyonnais réel plafonne de fait autour de 78-82.* |
+| **Pépites & objectif** | Offres score ≥ 80 **confirmé** (annonce complète ou avis de l'IA — le score d'un simple extrait ne suffit pas) mises en avant partout ; objectif de candidatures hebdomadaire avec jauge. *Seuil abaissé de 85 à 80 (§10) : le marché QA lyonnais réel plafonne de fait autour de 78-82.* |
 | **Personnalisation** | Pondérations du score réglables, requêtes de scan configurables, mode sombre |
-| **Données** | Enrichissement de description depuis le site d'origine, export Excel du suivi, sauvegarde et restauration de la base en un clic, migration automatique du schéma |
+| **Données** | Enrichissement de description depuis le site d'origine, export Excel du suivi, **sauvegarde automatique quotidienne** (§5.1) et restauration de la base en un clic, migration automatique du schéma |
 | **Notes & favoris** | Notes libres, favoris ★, historique des statuts par offre |
 | **Entretiens** | Entretiens datés par offre, carte « Prochains entretiens », compte-rendu structuré qui planifie la relance |
 | **Checklist** | CV adapté / lettre prête / envoyée / relancée, avancement visible dans la liste |
@@ -69,7 +72,7 @@ Tout est modifiable dans l'onglet **Profil & CV**.
 | **Simulation d'entretien** | Claude joue le recruteur : questions, retours sur tes réponses, ce qu'il attend |
 | **Version ATS du CV** | Titre, accroche et puces réécrits avec les mots de l'offre, sans rien inventer |
 | **Bilan hebdomadaire** | Chiffres de la semaine + commentaire de Claude : ce qui avance, ce qui bloque, 3 actions |
-| **Rappels** | Email à 18 h la veille d'un entretien ou d'une action datée |
+| **Rappels** | Email la veille d'un entretien ou d'une action datée : à 18 h si l'application est ouverte, et dès le scan planifié du matin sinon (jamais deux fois le même) |
 | **Confort** | Recherches sauvegardées, comparateur d'offres, raccourcis clavier et palette (Ctrl+K), import/export CSV |
 | **Mobile** | Application installable sur l'écran d'accueil (PWA), interface adaptée au téléphone |
 
@@ -137,6 +140,14 @@ Algolia dont la clé publique a changé, et le site ne l'expose plus dans ses pa
 un autre moyen, elle se colle dans `.env` (`WTTJ_ALGOLIA_API_KEY=`) et le connecteur repart sans autre
 changement. En attendant, la source remonte un échec explicite et n'empêche rien.
 
+**Free-Work — opérationnelle, sans clé** (jobboard tech/IT, ex-Freelance-info + Carrière-info). Recherche
+sur la région Auvergne-Rhône-Alpes et sur le télétravail complet en France ; les annonces arrivent
+entières (description, profil recherché, compétences), avec salaire ou TJM. Beaucoup de missions
+freelance : le critère « contrat » du score fait le tri.
+
+Une source qui échoue **trois scans de suite** est signalée en rouge sur le tableau de bord et dans
+l'email du matin, avec le conseil adapté (désactiver, vérifier la clé).
+
 En cas de panne durable d'APEC ou HelloWork, demande à Claude Code de mettre à jour le connecteur
 (`backend/app/connectors/apec.py` ou `hellowork.py`) : les tests réels (§8) montrent précisément ce
 qui a bougé.
@@ -186,14 +197,55 @@ Le digest est envoyé chaque matin après le scan (si le SMTP est configuré). A
 
 - **Application ouverte** : le scan tourne tout seul à l'heure choisie (Profil & CV → « Heure du scan
   quotidien », 07:30 par défaut) puis met à jour le tableau de bord et envoie l'email.
-- **Application fermée** : planifie `scan.bat` dans le **Planificateur de tâches Windows**
-  (Créer une tâche de base → Quotidien → 07:30 → Démarrer un programme → `C:\...\Job-Finder\scan.bat`).
-  Le scan et l'email fonctionnent alors même sans interface ouverte.
-- Pour lancer l'application automatiquement au démarrage de Windows : mets un raccourci vers `start.bat`
-  dans le dossier `shell:startup`.
+- **Recommandé, même si l'application reste ouverte en journée** : `installer-tache-quotidienne.bat`
+  (détails § 9.1) plutôt qu'un simple raccourci `start.bat` dans `shell:startup` — seule la tâche
+  planifiée Windows survit à un redémarrage non surveillé (mise à jour Windows la nuit, session non
+  rouverte) ; un `start.bat` qui n'a jamais été relancé ne peut rien scanner, sans laisser aucune trace.
+- **Rappel de la veille** (entretiens et actions de demain) : le scan planifié (`scan.bat`) l'envoie
+  aussi, car l'application ne l'envoie à 18 h que si elle est ouverte. Si elle l'est quand même le
+  soir, pas de doublon — l'envoi est mémorisé dans le journal d'activité et ne repart que si une
+  échéance a été ajoutée entre-temps. `python -m app.cli rappel` l'envoie à la demande, avec la
+  même garantie.
 - **Les deux à la fois, c'est sans risque** : un verrou de fichier (`data/scan.lock`) empêche
   l'application et la tâche planifiée de scanner en même temps. Le second arrivé s'arrête
   proprement — la tâche planifiée affiche « Scan ignoré », l'interface un message d'attente.
+
+### 5.1 Sauvegarde automatique
+
+Après chaque scan réussi (quotidien, tâche planifiée ou manuel), l'application copie la base dans
+`data/sauvegardes/` — **au plus une fois par jour**, sous le nom `jobfinder_auto_AAAA-MM-JJ_HHMMSS.db`.
+La copie est vérifiée (contrôle d'intégrité SQLite) avant d'être gardée, puis la rotation conserve
+**les 7 dernières + 1 par semaine sur 8 semaines** (une quinzaine de fichiers au plus). La rotation ne
+supprime que les fichiers portant exactement ce nom : rien d'autre dans le dossier n'est touché.
+
+- **Où le voir** : Sources & réglages → Sauvegarde (« Dernière sauvegarde automatique : hier à 07:31… »).
+  La ligne passe en rouge si la dernière a plus de 3 jours ou si la dernière tentative a échoué ;
+  chaque sauvegarde (et chaque échec) est aussi dans l'onglet Activité. Un échec de sauvegarde ne fait
+  jamais échouer le scan.
+- **Restaurer** : Sources & réglages → « Restaurer une sauvegarde… » et choisir un fichier de
+  `data/sauvegardes/`.
+- ⚠️ **Par défaut, ces sauvegardes sont sur le même disque que la base.** Elles protègent d'une fausse
+  manœuvre ou d'une base abîmée, **pas d'une panne de disque ni d'un vol du PC**. Pour ça, indique un
+  dossier synchronisé dans `.env` :
+
+  ```
+  BACKUP_DIR=C:\Users\cedric\OneDrive\JobFinder
+  ```
+
+  (chemin absolu, ou relatif à la racine du projet ; un dossier OneDrive / Google Drive, un partage
+  NAS, une clé USB). Avec Docker, monte un second volume et pointe `BACKUP_DIR` dessus — exemple
+  commenté dans `docker-compose.yml`. Ces fichiers contiennent ton CV, tes lettres et tes notes :
+  choisis un dossier privé.
+
+**Source en panne durable.** Une source activée dont les **3 derniers scans consécutifs** ont échoué
+(erreur et aucune offre) est signalée en rouge sur le tableau de bord, dans l'email du matin et dans
+Sources & réglages (« En panne depuis N scans (depuis le JJ/MM) » + la dernière erreur). L'alerte
+disparaît dès qu'un scan réussit, ou quand tu désactives la source — c'est le cas à prévoir pour
+Welcome to the Jungle tant que sa clé est refusée (§10).
+
+**Journal de la tâche planifiée.** `data/scan-quotidien.log` est renommé en `.log.1` au-delà de 1 Mo
+(il ne grossit plus indéfiniment). Si `start.bat` trouve le port 8000 déjà pris, il le dit en français
+et ouvre l'application déjà lancée au lieu de s'arrêter sur une erreur d'uvicorn.
 
 ## 6. IA locale (session Claude Code)
 
@@ -257,7 +309,7 @@ Cinq scripts, utilisables à la main ou par Claude Code :
 |---|---|
 | `scripts\verif.bat` (Windows) · `bash scripts/verif.sh` | Syntaxe + tests backend + build frontend + build démo — exactement ce que vérifie la CI. Ajouter `rapide` / `--rapide` pour un contrôle éclair avant un commit. |
 | `python scripts/revue_ia.py [commit]` | Revue du diff par **ta session Claude locale** (aucune clé API), avec la check-list du projet : dédoublonnage, heures locales, statuts centralisés, N+1 SQL, simulation démo. Constats en français, gravité par constat. |
-| `node scripts/smoke_ui.mjs [url]` | Parcourt les 7 onglets dans un vrai navigateur (Playwright) et signale toute erreur JS. Backend démarré requis. |
+| `node scripts/smoke_ui.mjs [url]` | Parcourt les 9 onglets dans un vrai navigateur (Playwright) et signale toute erreur JS. Backend démarré requis. |
 | `python scripts/mutation.py [modules]` | **Test de mutation** : abîme le code une faute à la fois (`<` → `<=`, `and` → `or`, seuil décalé) et vérifie que les tests s'en aperçoivent. Un « survivant » est une ligne qu'on pourrait casser sans que rien ne bronche. Travaille sur une copie jetable — le dépôt n'est jamais modifié. |
 | `python scripts/mesures.py [n]` | Chronomètre les opérations coûteuses (index de dédoublonnage, digest, pages Marché) sur `n` offres générées, dans une base jetable. Alerte au-delà d'une seconde. Mesuré à ce jour : tout reste sous 1 s jusqu'à 10 000 offres, le digest étant le plus lent (0,9 s). |
 
@@ -382,8 +434,8 @@ architecture, et une maintenance sans fin pour un gain nul par rapport à
 l'option 9.1.
 
 En revanche, un tel NAS reste **parfait comme destination de sauvegarde** :
-copier `data\jobfinder.db` (ou le fichier produit par le bouton Sauvegarde) vers
-un dossier partagé du NAS, manuellement ou via une tâche planifiée.
+pointer `BACKUP_DIR` (§5.1) sur un dossier partagé du NAS, et les sauvegardes
+automatiques quotidiennes y atterrissent toutes seules.
 
 ## 10. Limites connues (assumées)
 
@@ -391,6 +443,8 @@ Relevées en interrogeant les vraies sources, pas déduites du code.
 
 - **Welcome to the Jungle est en panne.** Clé Algolia publique invalide et plus exposée par le site :
   la source remonte un HTTP 403 explicite à chaque scan. Détail et contournement en §3.4.
+  Elle est signalée « en panne durable » (§5.1) tant qu'elle reste activée : désactive-la dans
+  Sources & réglages, ou corrige sa clé.
 - **Les descriptions APEC sont tronquées à 283 caractères.** C'est ce que renvoie son service ; la page
   de détail refuse la lecture automatique (401). Le score et l'avis IA lisent donc un résumé. Vérifié sur
   30 offres : la troncature est systématique, ce n'est pas un défaut du connecteur.

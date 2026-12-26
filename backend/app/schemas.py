@@ -24,6 +24,8 @@ class OfferSummary(BaseModel):
     score: float
     ai_score: float | None
     final_score: float
+    # Faux tant que la source n'a donné qu'un extrait (voir models.DESCRIPTION_COMPLETE_MIN).
+    description_complete: bool | None = None
     status: str
     favorite: bool
     next_action_date: datetime | None = None
@@ -90,6 +92,9 @@ class ManualOffer(BaseModel):
 
 class OfferUpdate(BaseModel):
     status: str | None = None
+    # Avec status="relancee" sur une offre DÉJÀ relancée : consigne une relance
+    # de plus dans l'historique (sans cela, la demande ne changeait rien).
+    nouvelle_relance: bool = False
     checklist: dict | None = None
     notes: str | None = None
     favorite: bool | None = None
@@ -178,3 +183,79 @@ class DigestOut(BaseModel):
     created_at: datetime
     payload: dict
     email_sent: bool
+
+
+class PisteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    organisation: str
+    type_organisation: str
+    personne_nom: str
+    personne_role: str
+    personne_lien: str
+    personne_email: str
+    personne_telephone: str
+    origine: str
+    canal: str
+    statut: str
+    derniere_interaction: datetime | None
+    next_action_date: datetime | None
+    next_action_note: str | None
+    notes: str
+    offres_liees: list
+    historique: list
+    created_at: datetime
+    updated_at: datetime
+
+
+class PisteCreate(BaseModel):
+    """Seule l'organisation est obligatoire : une piste se note en dix secondes."""
+
+    organisation: str
+    type_organisation: str = "autre"
+    personne_nom: str = ""
+    personne_role: str = ""
+    personne_lien: str = ""
+    personne_email: str = ""
+    personne_telephone: str = ""
+    origine: str = ""
+    canal: str = ""
+    statut: str = "a_contacter"
+    derniere_interaction: datetime | None = None
+    next_action_date: datetime | None = None
+    next_action_note: str | None = None
+    notes: str = ""
+    offres_liees: list[int] = []
+
+
+class PisteUpdate(BaseModel):
+    organisation: str | None = None
+    type_organisation: str | None = None
+    personne_nom: str | None = None
+    personne_role: str | None = None
+    personne_lien: str | None = None
+    personne_email: str | None = None
+    personne_telephone: str | None = None
+    origine: str | None = None
+    canal: str | None = None
+    statut: str | None = None
+    # None explicite = effacer (distingué de « non fourni » via model_fields_set).
+    derniere_interaction: datetime | None = None
+    next_action_date: datetime | None = None
+    next_action_note: str | None = None
+    notes: str | None = None
+    offres_liees: list[int] | None = None
+
+
+class PisteInteraction(BaseModel):
+    """Interaction enregistrée d'un clic (« Message envoyé », « Échange eu »…).
+
+    `statut` n'est appliqué que s'il est fourni : c'est alors une décision de
+    l'utilisateur portée par le même clic, jamais une déduction du serveur.
+    """
+
+    type: str = "message"
+    texte: str = ""
+    date: datetime | None = None
+    statut: str | None = None

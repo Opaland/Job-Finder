@@ -93,6 +93,7 @@ def test_resume_semaine_compte_les_actes(client, db):
     """Le bilan s'appuie sur des chiffres réels, IA ou pas."""
     from app.services.digest import resume_semaine
     offer = _offre(db)
+    offer.status = "entretien"
     offer.status_history = [
         {"status": "postulee", "date": local_now().isoformat(), "par": "utilisateur"},
         {"status": "entretien", "date": local_now().isoformat(), "par": "utilisateur"},
@@ -109,3 +110,26 @@ def test_chiffres_de_la_semaine_sans_ia(client, db):
     resp = client.get("/api/digests/weekly-summary")
     assert resp.status_code == 200
     assert resp.json()["candidatures_envoyees"] == 0
+
+
+def test_le_cv_du_profil_passe_entier_dans_tous_les_prompts(monkeypatch):
+    """Le CV réel fait 6 519 caractères : les anciennes bornes (6 000, 5 000,
+    4 000) coupaient normes santé, langues et blog — ses différenciants."""
+    import json
+
+    from app.config import SEED_DIR
+    from app.services import claude_ai
+
+    cv = json.loads((SEED_DIR / "profile_seed.json").read_text(encoding="utf-8"))["cv_text"]
+    assert 6000 < len(cv) <= claude_ai.CV_MAX
+    fin_du_cv = cv.strip()[-80:]
+
+    prompts = []
+    monkeypatch.setattr(claude_ai, "cli_available", lambda: True)
+    monkeypatch.setattr(claude_ai, "_run_claude", lambda prompt, timeout=300: prompts.append(prompt))
+    offre = {"title": "Test Manager", "company": "ACME", "location": "Lyon", "description": "Pilotage QA."}
+
+    claude_ai.ai_score_offer(offre, cv)
+    claude_ai.ai_reformulation_ats(offre, cv)
+    assert len(prompts) == 2
+    assert all(fin_du_cv in prompt for prompt in prompts)

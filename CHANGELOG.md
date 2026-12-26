@@ -1,5 +1,48 @@
 # Changelog
 
+## v3.3 — Le virage « marché caché »
+
+Journée d'audit et de travaux du 26-27/12/2026. Deux relecteurs ont jugé
+l'application sur sa raison d'être ; leur verdict commun : infléchir nettement,
+sans tout refaire.
+
+**Ce qui change pour la recherche**
+- **Pistes** : nouvel onglet pour le réseau, les cabinets et les candidatures
+  spontanées — qui contacter, qui relancer, quel cabinet reprendre. Les pistes
+  à traiter entrent dans le point du jour, l'email, l'agenda et le
+  justificatif France Travail.
+- **Score recalibré** (barème version 2) : une annonce tronquée par sa source
+  n'est plus pénalisée sur les compétences ; intitulés français reconnus
+  (responsable recette, responsable qualification…) ; intitulés ambigus
+  (« quality manager » d'usine) départagés par le contexte logiciel ;
+  localisation par code de département et communes du bassin lyonnais. Les
+  offres déjà en base sont recalculées automatiquement au premier démarrage.
+- **Pépites** : score ≥ 80 *confirmé* par une annonce complète ou un avis IA.
+- **Free-Work**, septième source, sans clé. Huit requêtes par défaut au lieu
+  de quatre (les profils restés aux anciens défauts sont mis à niveau).
+- **Descriptions HelloWork** complétées pendant le scan pour les offres
+  prometteuses (15 par scan au plus, une seule tentative par offre).
+- **CV entier** envoyé à l'IA (12 000 caractères au lieu de 4 000 à 6 000).
+
+**Ce qui change au quotidien**
+- Tri du matin au clavier ; tableau de bord dont chaque titre ouvre la fiche,
+  avec « Fait », « +7 j », « Relancée », « Classer ».
+- Email : entretiens en tête, objet qui dit quoi faire, candidatures sans
+  réponse à classer, offres disparues exclues des suggestions.
+- Rappel de la veille envoyé aussi par la tâche planifiée, jamais en double.
+- Agenda `.ics` des entretiens et actions datées.
+
+**Exploitation**
+- Sauvegarde automatique après le scan (7 jours + 8 semaines), dossier
+  réglable (`BACKUP_DIR`), alerte si elle date ou échoue.
+- Source en échec trois scans de suite : bandeau rouge et ligne dans l'email.
+- `start.bat` détecte le port déjà pris ; journal du scan quotidien limité.
+- Reprise de douze correctifs d'audit du 12/12 restés sur une branche jamais
+  fusionnée (dont le rejet en masse qui pouvait fermer des candidatures).
+- Dépendances : React 19, Vite 8, verrous Python régénérés ensemble (un test
+  échoue s'ils divergent), Dependabot groupé et mensuel.
+
+
 ## v3.2 — Identité visuelle et clôture du backlog d'audit
 
 Deux chantiers distincts : une passe design (l'app ressemblait encore trait pour

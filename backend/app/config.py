@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # --- Base de données ---
     db_path: str = str(DATA_DIR / "jobfinder.db")
 
+    # --- Sauvegardes automatiques (une par jour, après le scan) ---
+    # Par défaut à côté de la base — donc sur le MÊME disque : pour survivre à
+    # une panne de disque, pointer un dossier synchronisé (OneDrive, NAS, clé).
+    # Chemin absolu, ou relatif à la racine du projet.
+    backup_dir: str = str(DATA_DIR / "sauvegardes")
+
     # --- France Travail (francetravail.io) ---
     ft_client_id: str = ""
     ft_client_secret: str = ""
@@ -56,6 +62,15 @@ class Settings(BaseSettings):
     # Remonté de 45 à 55 pour la même raison : ne garder que les offres déjà
     # de bon niveau, où l'avis IA a le plus de valeur ajoutée.
     ai_min_rule_score: int = 55
+
+    # --- Descriptions complètes ---
+    # HelloWork ne donne qu'une carte de 20 caractères : le scan ouvre la page
+    # des meilleures offres pour en lire l'annonce entière. Borné, parce que
+    # chaque page est une requête de plus vers un site qui limite les robots.
+    enrich_max_per_scan: int = 15
+    # En dessous, l'offre est hors sujet (plafonds « hors QA » à 20 et
+    # « junior » à 30 du scoring) : inutile d'aller lire sa page.
+    enrich_min_score: int = 35
 
     # --- Scan quotidien ---
     scan_hour: str = "07:30"  # heure locale Europe/Paris

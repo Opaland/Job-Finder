@@ -115,7 +115,7 @@ def test_focus_du_jour(db):
               company="A", status="postulee", final_score=60,
               next_action_date=local_now() - timedelta(days=1), next_action_note="Rappeler la RH"),
         Offer(fingerprint="fp-f2", source="test", source_id="f2", title="Pépite ouverte",
-              company="B", status="nouvelle", final_score=93),
+              company="B", status="nouvelle", final_score=93, ai_score=90.0),
         Offer(fingerprint="fp-f3", source="test", source_id="f3", title="Vieille candidature",
               company="C", status="postulee", final_score=70,
               status_history=[{"status": "postulee", "date": (local_now() - timedelta(days=10)).isoformat(), "par": "u"}]),
@@ -133,7 +133,7 @@ def test_pepites_et_objectif_hebdo(db):
     from app.models import Offer
 
     gem = Offer(fingerprint="fp-gem", source="test", source_id="gem",
-                title="Test Manager idéal", company="ACME", status="nouvelle", final_score=92)
+                title="Test Manager idéal", company="ACME", status="nouvelle", final_score=92, ai_score=90.0)
     pas_gem = Offer(fingerprint="fp-bof", source="test", source_id="bof",
                     title="Offre moyenne", company="ACME", status="nouvelle", final_score=60)
     gem_traitee = Offer(fingerprint="fp-traitee", source="test", source_id="traitee",
@@ -158,9 +158,9 @@ def test_pepite_pile_au_seuil(db):
     juste sous le seuil ne doit pas en être une."""
     db.add_all([
         Offer(fingerprint="fp-pile", source="test", source_id="pile", title="Pile au seuil",
-              company="A", status="nouvelle", final_score=GEM_SCORE),
+              company="A", status="nouvelle", final_score=GEM_SCORE, ai_score=90.0),
         Offer(fingerprint="fp-sous", source="test", source_id="sous", title="Juste sous le seuil",
-              company="A", status="nouvelle", final_score=GEM_SCORE - 0.1),
+              company="A", status="nouvelle", final_score=GEM_SCORE - 0.1, ai_score=90.0),
     ])
     db.commit()
     gem_titles = [g["title"] for g in build_digest(db).payload["gems"]]
@@ -203,7 +203,7 @@ def test_gems_plafonne_a_dix(db):
     for i in range(12):
         db.add(Offer(fingerprint=f"fp-gem{i}", source="test", source_id=f"gem{i}",
                      title="Test Manager", company="ACME", status="nouvelle",
-                     final_score=GEM_SCORE + i))
+                     final_score=GEM_SCORE + i, ai_score=90.0))
     db.commit()
     from app.services.digest import gems
     assert len(gems(db)) == 10
@@ -228,25 +228,23 @@ def test_nouvelles_offres_tronquees_a_25_mais_new_count_exact(db):
     assert len(payload["new_offers"]) == 25
 
 
-def test_nouvelles_offres_fenetre_de_26_heures_frontiere_exacte(db, monkeypatch):
-    """`since = local_now() - timedelta(hours=26)` : une offre collectée à
-    26h00 pile est encore une « nouvelle offre » ; à 26h30, elle ne l'est
-    déjà plus. Avec une marge de seulement 30 min, un `26` muté en `27`
-    élargit la fenêtre à 27h — assez pour admettre à tort l'offre à 26h30."""
+def test_nouvelles_offres_fenetre_de_24_heures_frontiere_exacte(db, monkeypatch):
+    """Une offre collectée à 24h00 pile est encore une « nouvelle offre » ; à
+    24h30, elle ne l'est plus — elle figurait déjà dans le digest de la veille
+    (l'ancienne marge de 26 h recomptait chaque matin le scan de la veille)."""
     maintenant_fixe = local_now()
     monkeypatch.setattr(digest_module, "local_now", lambda: maintenant_fixe)
     db.add_all([
-        Offer(fingerprint="fp-26h", source="test", source_id="h26", title="Pile 26h",
+        Offer(fingerprint="fp-24h", source="test", source_id="h24", title="Pile 24h",
              company="ACME", status="nouvelle", final_score=70,
-             collected_at=maintenant_fixe - timedelta(hours=26)),
-        Offer(fingerprint="fp-26h30", source="test", source_id="h26h30", title="26h30, trop vieille",
+             collected_at=maintenant_fixe - timedelta(hours=24)),
+        Offer(fingerprint="fp-24h30", source="test", source_id="h24h30", title="24h30, trop vieille",
              company="ACME", status="nouvelle", final_score=70,
-             collected_at=maintenant_fixe - timedelta(hours=26, minutes=30)),
+             collected_at=maintenant_fixe - timedelta(hours=24, minutes=30)),
     ])
     db.commit()
     titres = [o["title"] for o in build_digest(db).payload["new_offers"]]
-    assert "Pile 26h" in titres
-    assert "26h30, trop vieille" not in titres
+    assert titres == ["Pile 24h"]
 
 
 def test_applications_this_week_compte_juste_et_ignore_les_dates_illisibles(db):
@@ -376,7 +374,7 @@ def test_daily_focus_sans_arguments_calcule_tout_elle_meme(db):
     listes déjà calculées), la fonction doit les calculer elle-même plutôt
     que de planter sur un None jamais itérable."""
     db.add(Offer(fingerprint="fp-focus-seul", source="test", source_id="fseul",
-                 title="Pépite seule", company="ACME", status="nouvelle", final_score=95))
+                 title="Pépite seule", company="ACME", status="nouvelle", final_score=95, ai_score=90.0))
     db.commit()
     focus = daily_focus(db)
     assert [f["type"] for f in focus] == ["pepite"]
@@ -418,7 +416,7 @@ def test_daily_focus_sarrete_pile_a_trois_actions_sans_regarder_le_reste(db):
         for i in range(3)
     ]
     gem = Offer(fingerprint="fp-gem3", source="test", source_id="gem3", title="Pépite ignorée",
-               company="ACME", status="nouvelle", final_score=99)
+               company="ACME", status="nouvelle", final_score=99, ai_score=90.0)
     db.add_all(actions + [gem])
     db.commit()
     focus = daily_focus(db)
@@ -431,7 +429,7 @@ def test_daily_focus_une_seule_pepite_et_une_seule_relance_meme_sll_y_en_a_plus(
     disponibles, une seule de chaque doit atterrir dans le focus."""
     gems_ = [
         Offer(fingerprint=f"fp-g2-{i}", source="test", source_id=f"g2-{i}",
-             title=f"Pépite {i}", company="ACME", status="nouvelle", final_score=99 - i)
+             title=f"Pépite {i}", company="ACME", status="nouvelle", final_score=99 - i, ai_score=90.0)
         for i in range(2)
     ]
     relances_ = [
@@ -460,7 +458,7 @@ def test_daily_focus_push_plafonne_lui_meme_a_trois_sans_attendre_le_retour_de_l
         for i in range(2)
     ]
     gem = Offer(fingerprint="fp-pcg", source="test", source_id="pcg", title="Pépite",
-               company="ACME", status="nouvelle", final_score=95)
+               company="ACME", status="nouvelle", final_score=95, ai_score=90.0)
     relance = Offer(fingerprint="fp-pcr", source="test", source_id="pcr", title="Relance refusée",
                     company="ACME", status="postulee", final_score=80)
     db.add_all(actions + [gem, relance])
@@ -650,7 +648,7 @@ def test_envoi_digest_sujet_sans_new_count_ne_plante_pas(db, monkeypatch):
     db.add(digest)
     db.commit()
     assert send_digest_email(db, digest) is True
-    assert "0 nouvelle(s)" in sujets[0]
+    assert sujets == ["Job Finder — rien de nouveau ce matin"]
 
 
 def test_envoi_digest_echec_ne_marque_pas_lenvoi(db, monkeypatch):
@@ -666,7 +664,7 @@ def test_envoi_digest_echec_ne_marque_pas_lenvoi(db, monkeypatch):
 
 def test_resume_semaine_ignore_les_dates_illisibles_sans_planter(db):
     offre = Offer(fingerprint="fp-illisible", source="test", source_id="illisible",
-                  title="Test Manager", company="ACME",
+                  title="Test Manager", company="ACME", status="postulee",
                   status_history=[{"status": "postulee", "date": "ceci-n-est-pas-une-date"}])
     db.add(offre)
     db.commit()
@@ -677,7 +675,7 @@ def test_resume_semaine_ignore_les_dates_illisibles_sans_planter(db):
 def test_resume_semaine_inclut_le_changement_pile_au_debut_de_semaine(db):
     lundi = debut_de_semaine()
     offre = Offer(fingerprint="fp-pilelundi", source="test", source_id="pilelundi",
-                  title="Test Manager", company="ACME",
+                  title="Test Manager", company="ACME", status="postulee",
                   status_history=[{"status": "postulee", "date": lundi.isoformat()}])
     db.add(offre)
     db.commit()
@@ -989,3 +987,42 @@ def test_une_page_introuvable_laisse_l_offre_intacte(db, serveur_de_pages):
     db.refresh(offre)
     assert offre.description == RESUME_TRONQUE
     assert offre.ai_score == 30.0
+
+
+# --- Une pépite exige un score CONFIRMÉ (barème version 2, 27/12/2026) --------
+
+from app.services.digest import gems  # noqa: E402
+
+
+def _candidate_pepite(db, sid, **kw):
+    db.add(Offer(fingerprint=f"fp-conf-{sid}", source="test", source_id=f"conf-{sid}",
+                 title=f"Test Manager {sid}", company="ACME", status="nouvelle",
+                 final_score=92, **kw))
+
+
+def test_un_extrait_bien_note_n_est_pas_une_pepite(db):
+    """« Test Manager · Lyon · CDI » en 283 caractères atteint 90 sans que rien
+    de l'annonce n'ait été lu : ce n'est qu'une présomption."""
+    _candidate_pepite(db, "extrait", description="x" * 399)
+    _candidate_pepite(db, "vide")
+    db.commit()
+    assert gems(db) == []
+
+
+def test_une_annonce_complete_bien_notee_est_une_pepite(db):
+    _candidate_pepite(db, "complete", description="x" * 400)
+    db.commit()
+    assert [o.source_id for o in gems(db)] == ["conf-complete"]
+
+
+def test_un_extrait_confirme_par_l_ia_est_une_pepite(db):
+    _candidate_pepite(db, "ia", description="court", ai_score=95.0)
+    db.commit()
+    assert [o.source_id for o in gems(db)] == ["conf-ia"]
+
+
+def test_le_seuil_d_annonce_complete_est_celui_du_scoring():
+    from app.models import DESCRIPTION_COMPLETE_MIN
+    from app.services.scoring import _DESCRIPTION_TROP_COURTE
+
+    assert DESCRIPTION_COMPLETE_MIN == _DESCRIPTION_TROP_COURTE == 400
