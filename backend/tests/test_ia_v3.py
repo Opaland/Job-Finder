@@ -93,6 +93,7 @@ def test_resume_semaine_compte_les_actes(client, db):
     """Le bilan s'appuie sur des chiffres réels, IA ou pas."""
     from app.services.digest import resume_semaine
     offer = _offre(db)
+    offer.status = "entretien"
     offer.status_history = [
         {"status": "postulee", "date": local_now().isoformat(), "par": "utilisateur"},
         {"status": "entretien", "date": local_now().isoformat(), "par": "utilisateur"},

@@ -51,12 +51,13 @@ def _daily_job():
 
 
 def _rappel_job():
-    from .rappels import envoyer_rappel
+    from .rappels import envoyer_rappel_une_fois
 
     db = SessionLocal()
     try:
-        envoye = envoyer_rappel(db)
-        logger.info("Rappel de la veille : %s", "envoyé" if envoye else "rien à signaler")
+        # « Une fois » : le scan planifié du matin (CLI) a pu l'envoyer déjà.
+        envoye = envoyer_rappel_une_fois(db)
+        logger.info("Rappel de la veille : %s", "envoyé" if envoye else "rien à envoyer")
     except Exception:  # noqa: BLE001
         logger.exception("Rappel de la veille en erreur")
     finally:

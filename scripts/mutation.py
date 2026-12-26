@@ -64,7 +64,8 @@ CIBLES = {
     # place : il exerce resume_semaine(), jamais mappé jusqu'ici.
     "digest": (
         "app/services/digest.py",
-        ["tests/test_digest_enrich.py", "tests/test_entretiens.py", "tests/test_ia_v3.py"],
+        ["tests/test_digest_enrich.py", "tests/test_digest_matin.py", "tests/test_entretiens.py",
+         "tests/test_ia_v3.py"],
     ),
     "diagnostic": (
         "app/services/diagnostic.py",

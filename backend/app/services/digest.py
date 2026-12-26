@@ -4,12 +4,13 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, load_only
 
 from ..models import (
     STATUS_LABELS,
     STATUTS_ACTIFS,
+    STATUTS_CANDIDATURE,
     STATUTS_CLOS,
     STATUTS_EN_ATTENTE,
     STATUTS_NON_TRAITES,
@@ -21,6 +22,7 @@ from ..models import (
 )
 from .echeances import offres_avec_interview_dans
 from .emailer import send_email, smtp_configured, texte_html as _txt
+from .libelles import libelle_source
 from .textutils import parse_iso_dt
 
 logger = logging.getLogger("jobfinder.digest")
@@ -58,6 +60,20 @@ def _offer_brief(offer: Offer) -> dict:
 # est signalée comme à relancer.
 RELAUNCH_AFTER_DAYS = 7
 
+# Au-delà de ce nombre de relances déjà faites, ou de ce délai sans le moindre
+# changement, une candidature n'est plus proposée « à relancer » : elle passe
+# dans « sans réponse — à classer ? ». C'est une SUGGESTION — le statut n'est
+# jamais modifié ici, seul l'utilisateur classe une offre.
+MAX_RELANCES = 2
+SANS_REPONSE_APRES_JOURS = 30
+
+# Fenêtre des « nouvelles offres » du digest. 24 h pile : le digest est bâti
+# juste après le scan quotidien, donc tout ce qui a été collecté la veille au
+# même moment figurait déjà dans le digest de la veille. L'ancienne marge de
+# 26 h recomptait chaque matin les offres du scan de la veille (objet de
+# l'email et compteur doublés).
+FENETRE_NOUVELLES_HEURES = 24
+
 # Une « pépite » : offre ouverte non traitée dont le score atteint ce seuil.
 # Mesuré sur le marché réel (225 offres APEC/HelloWork, 30/09/2026) : le score
 # plafonne de fait à ~69 pour la quasi-totalité des offres QA/Lyon/CDI tant que
@@ -70,12 +86,22 @@ RELAUNCH_AFTER_DAYS = 7
 GEM_SCORE = 80
 
 
+# Une offre disparue du site ne se suggère plus (pépite, top, focus) : on ne
+# peut plus y postuler. `isnot(False)` : une ligne ancienne sans valeur reste
+# considérée en ligne. Une candidature déjà envoyée, elle, reste suivie.
+_ENCORE_EN_LIGNE = Offer.still_online.isnot(False)
+
+
 def gems(db: Session) -> list[Offer]:
     """Les meilleures offres pas encore traitées — à regarder en priorité."""
     return (
         db.query(Offer)
         .options(_brief_only())
-        .filter(Offer.final_score >= GEM_SCORE, Offer.status.in_(STATUTS_NON_TRAITES))
+        .filter(
+            Offer.final_score >= GEM_SCORE,
+            Offer.status.in_(STATUTS_NON_TRAITES),
+            _ENCORE_EN_LIGNE,
+        )
         .order_by(Offer.final_score.desc())
         .limit(10)
         .all()
@@ -98,20 +124,30 @@ def debut_de_semaine() -> datetime:
 
 
 def applications_this_week(db: Session) -> int:
-    """Nombre d'offres postulées depuis lundi (d'après l'historique des statuts)."""
+    """Candidatures envoyées depuis lundi — LE comptage, partout dans l'appli.
+
+    Une candidature = une offre dont le PREMIER passage à un statut de
+    STATUTS_CANDIDATURE (postulée, mais aussi directement entretien…) date de
+    cette semaine ; elle compte une fois. Une relance cette semaine d'une
+    candidature de la semaine passée n'en est pas une nouvelle. Une offre
+    revenue à un statut non traité (clic par erreur, corrigé) ne compte pas.
+    L'objectif hebdomadaire et le bilan de la semaine affichaient deux
+    comptages différents (« 3 / 5 » et « 4 / 5 ») sur deux cartes voisines.
+    """
     monday = debut_de_semaine()
     count = 0
     # Seule la colonne d'historique est lue : inutile de matérialiser les offres.
     for (history,) in db.query(Offer.status_history).filter(
         Offer.status.notin_(STATUTS_NON_TRAITES)
     ).all():
-        for entry in history or []:
-            if entry.get("status") != "postulee":
-                continue
-            applied = parse_iso_dt(entry.get("date"))
-            if applied is not None and applied >= monday:
-                count += 1
-                break
+        envoi = next(
+            (e for e in history or [] if e.get("status") in STATUTS_CANDIDATURE), None
+        )
+        if envoi is None:
+            continue
+        applied = parse_iso_dt(envoi.get("date"))
+        if applied is not None and applied >= monday:
+            count += 1
     return count
 
 
@@ -122,22 +158,50 @@ def _last_status_change(offer: Offer) -> datetime | None:
     return parse_iso_dt(history[-1].get("date"))
 
 
-def offers_to_relaunch(db: Session) -> list[Offer]:
-    """Candidatures envoyées restées sans suite depuis RELAUNCH_AFTER_DAYS jours."""
-    cutoff = local_now() - timedelta(days=RELAUNCH_AFTER_DAYS)
+def classer_en_attente(db: Session) -> tuple[list[Offer], list[Offer]]:
+    """(à relancer, sans réponse) parmi les candidatures envoyées, la plus ancienne d'abord.
+
+    Sans changement depuis RELAUNCH_AFTER_DAYS jours, une candidature est à
+    relancer — sauf si elle a déjà été relancée MAX_RELANCES fois, ou si rien
+    n'a bougé depuis SANS_REPONSE_APRES_JOURS jours : insister n'a alors plus
+    de sens, elle est proposée « à classer ». Aucun statut n'est modifié.
+    """
+    maintenant = local_now()
+    cutoff = maintenant - timedelta(days=RELAUNCH_AFTER_DAYS)
+    abandon = maintenant - timedelta(days=SANS_REPONSE_APRES_JOURS)
     candidates = (
         db.query(Offer)
         .options(_brief_only(Offer.status, Offer.status_history))
         .filter(Offer.status.in_(STATUTS_EN_ATTENTE))
         .all()
     )
-    result = []
+    a_relancer: list[tuple[datetime, Offer]] = []
+    sans_reponse: list[tuple[datetime, Offer]] = []
     for offer in candidates:
         changed = _last_status_change(offer)
-        if changed is not None and changed <= cutoff:
-            result.append(offer)
-    result.sort(key=lambda o: -o.final_score)
-    return result
+        if changed is None or changed > cutoff:
+            continue
+        relances = sum(1 for e in offer.status_history if e.get("status") == "relancee")
+        epuisee = offer.status == "relancee" and relances >= MAX_RELANCES
+        (sans_reponse if epuisee or changed <= abandon else a_relancer).append((changed, offer))
+    return tuple(
+        [offer for _, offer in sorted(liste, key=lambda paire: (paire[0], paire[1].id))]
+        for liste in (a_relancer, sans_reponse)
+    )
+
+
+def offers_to_relaunch(db: Session) -> list[Offer]:
+    """Candidatures à relancer maintenant, la plus ancienne d'abord."""
+    return classer_en_attente(db)[0]
+
+
+def _brief_attente(offer: Offer) -> dict:
+    """Brief d'une candidature en attente, avec le nombre de jours sans changement."""
+    return {
+        **_offer_brief(offer),
+        "status": offer.status,
+        "jours_attente": (local_now() - _last_status_change(offer)).days,
+    }
 
 
 def next_interviews(db: Session, jours: int = 21) -> list[dict]:
@@ -166,7 +230,13 @@ def actions_due(db: Session) -> list[dict]:
     offers = (
         db.query(Offer)
         .options(_brief_only(Offer.status, Offer.next_action_date, Offer.next_action_note))
-        .filter(Offer.next_action_date.isnot(None), Offer.next_action_date <= end_of_today)
+        # Une offre refusée ou fermée n'a plus d'action « en retard » (même
+        # règle que le rappel de la veille, rappels.py).
+        .filter(
+            Offer.status.notin_(STATUTS_CLOS),
+            Offer.next_action_date.isnot(None),
+            Offer.next_action_date <= end_of_today,
+        )
         .order_by(Offer.next_action_date)
         .all()
     )
@@ -226,7 +296,7 @@ def daily_focus(
         best_waiting = (
             db.query(Offer)
             .options(_brief_only())
-            .filter(Offer.status.in_(STATUTS_NON_TRAITES))
+            .filter(Offer.status.in_(STATUTS_NON_TRAITES), _ENCORE_EN_LIGNE)
             .order_by(Offer.final_score.desc())
             .first()
         )
@@ -239,19 +309,24 @@ def daily_focus(
 def build_digest(db: Session, for_date: str | None = None) -> Digest:
     """Construit (ou reconstruit) le digest du jour."""
     date_str = for_date or local_now().strftime("%Y-%m-%d")
-    since = local_now() - timedelta(hours=26)
+    since = local_now() - timedelta(hours=FENETRE_NOUVELLES_HEURES)
 
     new_offers = (
         db.query(Offer)
         .options(_brief_only(Offer.collected_at))
-        .filter(Offer.collected_at >= since)
+        # Une offre déjà refusée ou fermée n'est plus une nouveauté à regarder.
+        .filter(Offer.collected_at >= since, Offer.status.notin_(STATUTS_CLOS))
         .order_by(Offer.final_score.desc())
         .all()
     )
     top_overall = (
         db.query(Offer)
         .options(_brief_only(Offer.status))
-        .filter(Offer.status.notin_(STATUTS_CLOS))
+        .filter(
+            Offer.status.notin_(STATUTS_CLOS),
+            # Hors ligne ET pas encore traitée : plus rien à en faire.
+            or_(_ENCORE_EN_LIGNE, Offer.status.notin_(STATUTS_NON_TRAITES)),
+        )
         .order_by(Offer.final_score.desc())
         .limit(10)
         .all()
@@ -270,7 +345,7 @@ def build_digest(db: Session, for_date: str | None = None) -> Digest:
     # Calculées une seule fois, réutilisées par le payload ET le focus du jour.
     todo = actions_due(db)
     gem_list = gems(db)
-    relaunch = offers_to_relaunch(db)
+    relaunch, sans_reponse = classer_en_attente(db)
 
     payload = {
         "date": date_str,
@@ -283,9 +358,8 @@ def build_digest(db: Session, for_date: str | None = None) -> Digest:
             {**_offer_brief(o), "status": o.status} for o in to_follow[:15]
         ],
         "to_follow_total": len(to_follow),
-        "to_relaunch": [
-            {**_offer_brief(o), "status": o.status} for o in relaunch
-        ],
+        "to_relaunch": [_brief_attente(o) for o in relaunch],
+        "sans_reponse": [_brief_attente(o) for o in sans_reponse],
         "gems": [_offer_brief(o) for o in gem_list],
         "todo_today": todo,
         "interviews": next_interviews(db),
@@ -315,6 +389,40 @@ def build_digest(db: Session, for_date: str | None = None) -> Digest:
     return digest
 
 
+_JOURS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+
+
+def _quand_entretien(entretien: dict) -> str:
+    """« aujourd'hui à 14:30 » ou « mar. 29/12 à 09:00 » (date brute si illisible)."""
+    quand = parse_iso_dt(entretien.get("date"))
+    if quand is None:
+        return str(entretien.get("date") or "")
+    if entretien.get("aujourdhui"):
+        return f"Aujourd'hui à {quand:%H:%M}"
+    return f"{_JOURS[quand.weekday()]} {quand:%d/%m} à {quand:%H:%M}"
+
+
+def sujet_digest(payload: dict) -> str:
+    """Objet de l'email : ce qui demande une action, le plus urgent d'abord.
+
+    « 1 entretien aujourd'hui · 2 actions · 1 pépite · 3 relances · 4 nouvelles »
+    — seuls les segments non nuls apparaissent.
+    """
+    def segment(nombre: int, singulier: str, pluriel: str) -> str | None:
+        return f"{nombre} {singulier if nombre == 1 else pluriel}" if nombre else None
+
+    segments = [
+        segment(sum(1 for e in payload.get("interviews") or [] if e.get("aujourdhui")),
+                "entretien aujourd'hui", "entretiens aujourd'hui"),
+        segment(len(payload.get("todo_today") or []), "action", "actions"),
+        segment(len(payload.get("gems") or []), "pépite", "pépites"),
+        segment(len(payload.get("to_relaunch") or []), "relance", "relances"),
+        segment(payload.get("new_count") or 0, "nouvelle", "nouvelles"),
+    ]
+    contenu = " · ".join(s for s in segments if s)
+    return f"Job Finder — {contenu or 'rien de nouveau ce ' + str(payload.get('date', 'matin'))}"
+
+
 def digest_html(payload: dict) -> str:
     """Rendu HTML de l'email quotidien."""
     def rows(offers: list[dict]) -> str:
@@ -332,7 +440,7 @@ def digest_html(payload: dict) -> str:
                 f"<td style='padding:6px 8px'><a href='{_txt(o['url'])}'>{_txt(o['title'])}</a><br>"
                 f"<span style='color:#57606a'>{_txt(o['company'])} — {_txt(o['location'])}{remote}</span></td>"
                 f"<td style='padding:6px 8px'>{_txt(o.get('contract_type'))}</td>"
-                f"<td style='padding:6px 8px'>{_txt(o['source'])}</td>"
+                f"<td style='padding:6px 8px'>{_txt(libelle_source(o['source']))}</td>"
                 f"</tr>"
             )
         return "".join(out)
@@ -349,10 +457,22 @@ def digest_html(payload: dict) -> str:
         if scan else "Aucun scan effectué pour l'instant."
     )
 
+    def ligne_entretien(e: dict) -> str:
+        details = " · ".join(x for x in (e.get("format"), e.get("interlocuteur")) if x)
+        return (
+            f"<li style='margin-bottom:6px'><b>{_txt(_quand_entretien(e))}</b> — "
+            f"<a href='{_txt(e['url'])}'>{_txt(e['title'])}</a> "
+            f"<span style='color:#57606a'>— {_txt(e['company'])}"
+            f"{f' ({_txt(details)})' if details else ''}</span></li>"
+        )
+
     return f"""
 <html><body style="font-family:Segoe UI,Arial,sans-serif;color:#1f2328;max-width:760px">
 <h2 style="margin-bottom:2px">Job Finder — point du {payload['date']}</h2>
 <p style="color:#57606a;margin-top:0">{scan_line}</p>
+
+{f'''<h3 style="color:#1a7f37">🗣️ Entretiens à venir ({len(payload["interviews"])})</h3>
+<ul style="margin-top:4px">{"".join(ligne_entretien(e) for e in payload["interviews"])}</ul>''' if payload.get("interviews") else ''}
 
 {f'''<h3>🎯 Focus du jour</h3>
 <ol style="margin-top:4px">{''.join(
@@ -385,6 +505,10 @@ def digest_html(payload: dict) -> str:
 <p style="color:#57606a;margin-top:0">Postulées ou relancées il y a plus de {RELAUNCH_AFTER_DAYS} jours, sans changement depuis.</p>
 <table style="border-collapse:collapse;width:100%" border="0">{rows(payload["to_relaunch"])}</table>''' if payload.get("to_relaunch") else ''}
 
+{f'''<h3 style="color:#57606a">Sans réponse — à classer ? ({len(payload["sans_reponse"])})</h3>
+<p style="color:#57606a;margin-top:0">Déjà relancées {MAX_RELANCES} fois, ou sans nouvelles depuis plus de {SANS_REPONSE_APRES_JOURS} jours. Rien n'est classé automatiquement : à toi de décider.</p>
+<table style="border-collapse:collapse;width:100%" border="0">{rows(payload["sans_reponse"])}</table>''' if payload.get("sans_reponse") else ''}
+
 <h3>État des lieux</h3>
 <p>{counts_html}</p>
 <p style="color:#57606a">Total : {payload.get('total_offers', 0)} offre(s) suivie(s). Aucune offre n'est jamais fermée automatiquement.</p>
@@ -398,9 +522,8 @@ def send_digest_email(db: Session, digest: Digest) -> bool:
     """Envoie le digest par email si le SMTP est configuré. Renvoie True si envoyé."""
     if not smtp_configured():
         return False
-    subject = f"Job Finder — {digest.payload.get('new_count', 0)} nouvelle(s) offre(s) le {digest.date}"
     try:
-        send_email(subject, digest_html(digest.payload))
+        send_email(sujet_digest(digest.payload), digest_html(digest.payload))
         digest.email_sent = True
         db.commit()
         return True
@@ -418,29 +541,30 @@ def resume_semaine(db: Session) -> dict:
     debut = debut_de_semaine()
     nouvelles = db.query(func.count(Offer.id)).filter(Offer.collected_at >= debut).scalar() or 0
 
-    candidatures = relances = entretiens_passes = 0
+    relances = entretiens_passes = 0
     for (historique,) in db.query(Offer.status_history).all():
         for entree in historique or []:
             quand = parse_iso_dt(entree.get("date"))
             if quand is None or quand < debut:
                 continue
-            if entree.get("status") == "postulee":
-                candidatures += 1
-            elif entree.get("status") == "relancee":
+            if entree.get("status") == "relancee":
                 relances += 1
             elif entree.get("status") == "entretien":
                 entretiens_passes += 1
 
     entretiens_a_venir = len(next_interviews(db))
+    a_relancer, sans_reponse = classer_en_attente(db)
     profile = db.get(Profile, 1)
     return {
         "objectif_hebdo": (profile.weekly_goal if profile else 5) or 0,
-        "candidatures_envoyees": candidatures,
+        # Même comptage que la jauge d'objectif du digest (`weekly.sent`).
+        "candidatures_envoyees": applications_this_week(db),
         "relances": relances,
         "entretiens_obtenus": entretiens_passes,
         "entretiens_a_venir": entretiens_a_venir,
         "nouvelles_offres_collectees": nouvelles,
         "pepites_en_attente": len(gems(db)),
-        "relances_en_retard": len(offers_to_relaunch(db)),
+        "relances_en_retard": len(a_relancer),
+        "sans_reponse_a_classer": len(sans_reponse),
         "actions_en_retard": sum(1 for a in actions_due(db) if a["overdue"]),
     }

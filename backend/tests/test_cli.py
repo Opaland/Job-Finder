@@ -73,3 +73,80 @@ def test_email_non_envoye_sans_smtp_configure_est_normal(db, monkeypatch, capsys
 
     cli.main()  # ne lève pas
     assert "email envoyé : False" in capsys.readouterr().out
+
+
+# --- Rappel de la veille sans l'appli web (26/12) ---------------------------
+
+def _cli_sur(db, monkeypatch, *argv):
+    monkeypatch.setattr(cli, "ensure_schema_avec_verrou", lambda engine: None)
+    monkeypatch.setattr(cli, "SessionLocal", lambda: db)
+    monkeypatch.setattr(cli.sys, "argv", ["app.cli", *argv])
+
+
+def test_commande_rappel_envoie_une_seule_fois(db, monkeypatch, capsys):
+    appels = []
+    _cli_sur(db, monkeypatch, "rappel")
+    monkeypatch.setattr(cli, "envoyer_rappel_une_fois", lambda db: appels.append(1) or len(appels) == 1)
+
+    cli.main()
+    assert "Rappel de la veille : envoyé." in capsys.readouterr().out
+    cli.main()
+    assert "rien à envoyer" in capsys.readouterr().out
+    assert len(appels) == 2
+
+
+def test_le_scan_planifie_envoie_aussi_le_rappel(db, monkeypatch, capsys):
+    """scan.bat tourne sans l'appli web : sans cela, le rappel de 18 h ne part jamais."""
+    run = ScanRun(status="termine", new_count=0, error_count=0)
+    digest = type("DigestFactice", (), {"date": "2026-12-26"})()
+    appels = []
+    _cli_sur(db, monkeypatch, "scan")
+    monkeypatch.setattr(cli, "run_full_scan", lambda db, trigger, send_email: (run, digest, True))
+    monkeypatch.setattr(cli, "envoyer_rappel_une_fois", lambda db: appels.append(1) or True)
+
+    cli.main()
+    assert appels == [1]
+    assert "Rappel de la veille : envoyé." in capsys.readouterr().out
+
+
+def test_le_rappel_part_meme_si_l_email_du_digest_a_echoue(db, monkeypatch, capsys):
+    run = ScanRun(status="termine", new_count=0, error_count=0)
+    digest = type("DigestFactice", (), {"date": "2026-12-26"})()
+    appels = []
+    _cli_sur(db, monkeypatch, "scan")
+    monkeypatch.setattr(cli, "run_full_scan", lambda db, trigger, send_email: (run, digest, False))
+    monkeypatch.setattr(cli, "smtp_configured", lambda: True)
+    monkeypatch.setattr(cli, "envoyer_rappel_une_fois", lambda db: appels.append(1) or False)
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 1          # l'échec du digest reste signalé
+    assert appels == [1]
+
+
+def test_le_rappel_part_meme_si_le_scan_est_ignore(db, monkeypatch, capsys):
+    _scan_termine(db, timedelta(hours=2))
+    appels = []
+    _cli_sur(db, monkeypatch, "scan")
+
+    def scan_occupe(db, trigger, send_email):
+        raise RuntimeError("Un scan est déjà en cours ailleurs")
+
+    monkeypatch.setattr(cli, "run_full_scan", scan_occupe)
+    monkeypatch.setattr(cli, "envoyer_rappel_une_fois", lambda db: appels.append(1) or False)
+    cli.main()
+    assert appels == [1]
+
+
+def test_un_rappel_qui_plante_ne_fait_pas_echouer_le_scan(db, monkeypatch, capsys):
+    run = ScanRun(status="termine", new_count=0, error_count=0)
+    digest = type("DigestFactice", (), {"date": "2026-12-26"})()
+    _cli_sur(db, monkeypatch, "scan")
+    monkeypatch.setattr(cli, "run_full_scan", lambda db, trigger, send_email: (run, digest, True))
+
+    def rappel_casse(db):
+        raise ValueError("base illisible")
+
+    monkeypatch.setattr(cli, "envoyer_rappel_une_fois", rappel_casse)
+    cli.main()  # ne lève pas
+    assert "Rappel de la veille impossible" in capsys.readouterr().err

@@ -10,7 +10,8 @@ Application **locale et mono-utilisateur** de recherche d'emploi QA pour Cédric
 # Backend (depuis backend/) — Windows : remplacer par venv\Scripts\python
 python -m pytest tests/ -q              # tests (obligatoire avant tout push)
 python -m uvicorn app.main:app --port 8000
-python -m app.cli scan                  # scan + digest sans interface
+python -m app.cli scan                  # scan + digest + rappel de la veille, sans interface
+python -m app.cli rappel                # rappel des échéances de demain (idempotent)
 python -m app.cli sources               # diagnostic des sources (OK / SUSPECT / KO)
 python -m app.cli sources --brut        # + fige les réponses dans data/diagnostic/
 
@@ -155,6 +156,15 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
   le scan, le recalcul global et l'enrichissement.
 - `backend/app/services/claude_ai.py` — IA via la CLI locale `claude` (session Claude Code de
   l'utilisateur, AUCUNE clé API Anthropic). Toujours prévoir le fallback CLI absente.
+- `backend/app/services/rappels.py` — rappel de la veille (entretiens/actions de demain). Deux
+  déclencheurs : l'appli web à 18 h (`scheduler.py`) et `cli scan`/`cli rappel` (donc `scan.bat`
+  à 07h25) ; tous passent par `envoyer_rappel_une_fois()`, qui mémorise l'envoi dans le journal
+  d'activité (type `rappel`, empreinte du contenu) — pas de nouvelle colonne, pas de doublon.
+  La route `POST /api/digests/reminder` reste un envoi forcé (test manuel).
+- `backend/app/services/digest.py` — digest + email du matin. `applications_this_week()` est LE
+  comptage des candidatures de la semaine (jauge ET bilan) ; `classer_en_attente()` sépare
+  « à relancer » de « sans réponse — à classer ? » (2 relances ou 30 j de silence : suggestion,
+  jamais de changement de statut) ; une offre non traitée hors ligne n'est plus suggérée.
 - `backend/app/services/scan.py` — orchestration. Règle absolue : **un scan ne ferme, ne
   supprime ni ne change jamais le statut d'une offre** ; disparition à la source =
   `still_online=False` seulement.
