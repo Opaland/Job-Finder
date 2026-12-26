@@ -392,3 +392,107 @@ def test_sans_piste_a_traiter_ni_section_ni_segment(db):
     assert payload["pistes_a_traiter"] == []
     assert "piste" not in sujet_digest(payload)
     assert "Réseau à entretenir" not in digest_html(payload)
+
+
+# --- Constats de la chasse aux bugs du 27/12 ----------------------------------
+
+def test_une_seconde_relance_se_consigne_et_finit_par_sortir_des_relances(db, client):
+    """Le bouton « Relancée » du tableau de bord sur une offre DÉJÀ relancée ne
+    faisait rien (statut identique) tout en annonçant un succès."""
+    from app.services.digest import classer_en_attente
+
+    offre = _offre(db, "Déjà relancée", status="relancee",
+                   historique=[_il_y_a(20, "postulee"), _il_y_a(10, "relancee")])
+    assert [o.id for o in classer_en_attente(db)[0]] == [offre.id]
+
+    reponse = client.patch(f"/api/offers/{offre.id}", json={"status": "relancee", "nouvelle_relance": True})
+    assert reponse.status_code == 200
+    db.refresh(offre)
+    assert [h["status"] for h in offre.status_history] == ["postulee", "relancee", "relancee"]
+    assert offre.status == "relancee"
+    # Relancée à l'instant : plus rien à faire pendant 7 jours.
+    a_relancer, sans_reponse = classer_en_attente(db)
+    assert a_relancer == [] and sans_reponse == []
+
+
+def test_sans_le_drapeau_un_statut_identique_ne_touche_pas_l_historique(db, client):
+    offre = _offre(db, "Relancée", status="relancee", historique=[_il_y_a(10, "relancee")])
+    client.patch(f"/api/offers/{offre.id}", json={"status": "relancee"})
+    db.refresh(offre)
+    assert len(offre.status_history) == 1
+
+
+def test_le_drapeau_seul_ne_change_aucun_statut(db, client):
+    offre = _offre(db, "Postulée", status="postulee", historique=[_il_y_a(10, "postulee")])
+    client.patch(f"/api/offers/{offre.id}", json={"nouvelle_relance": True})
+    db.refresh(offre)
+    assert offre.status == "postulee" and len(offre.status_history) == 1
+
+
+def test_le_digest_du_scan_ne_lit_pas_des_objets_perimes(db, monkeypatch):
+    """Statut changé par un autre processus pendant le scan : l'email ne doit
+    pas annoncer « à relancer » une offre que la session du scan croit ancienne."""
+    from sqlalchemy.orm import Session
+
+    import app.services.scan as scan_module
+    from app.models import Offer, ScanRun
+
+    offre = _offre(db, "Postulée il y a longtemps", status="postulee", historique=[_il_y_a(11, "postulee")])
+
+    def scan_pendant_lequel_l_utilisateur_agit(session, trigger="manuel"):
+        with Session(bind=session.get_bind()) as autre:
+            ligne = autre.get(Offer, offre.id)
+            ligne.status = "entretien"
+            ligne.status_history = [*ligne.status_history, _il_y_a(0, "entretien")]
+            autre.commit()
+        run = ScanRun(status="termine", trigger=trigger)
+        session.add(run)
+        session.commit()
+        return run
+
+    monkeypatch.setattr(scan_module, "run_scan", scan_pendant_lequel_l_utilisateur_agit)
+    _, digest, _ = scan_module.run_full_scan(db, trigger="manuel", send_email=False)
+    assert digest.payload["to_relaunch"] == []
+    assert [o["status"] for o in digest.payload["to_follow"]] == ["entretien"]
+
+
+def test_deux_creations_simultanees_du_digest_du_jour_ne_plantent_pas(db, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    import app.services.digest as digest_module
+    from app.models import Digest
+
+    vrai = digest_module.pistes_a_traiter
+
+    def l_autre_processus_cree_le_digest_juste_avant(session):
+        with Session(bind=session.get_bind()) as autre:
+            autre.add(Digest(date=local_now().strftime("%Y-%m-%d"), payload={"ancien": True}))
+            autre.commit()
+        return vrai(session)
+
+    # Entrelacement forcé : l'autre écrit pendant la construction du contenu,
+    # mais la session courante a déjà… non : elle relit après. On force donc la
+    # collision au moment de l'insertion.
+    monkeypatch.setattr(digest_module, "pistes_a_traiter", vrai)
+    original = db.query
+
+    etat = {"fait": False}
+
+    def query(*args, **kw):
+        q = original(*args, **kw)
+        if args and args[0] is Digest and not etat["fait"]:
+            etat["fait"] = True
+            resultat = q.filter(Digest.date == local_now().strftime("%Y-%m-%d")).one_or_none()
+            l_autre_processus_cree_le_digest_juste_avant(db)
+
+            class Vide:
+                def filter(self, *a, **k): return self
+                def one_or_none(self): return resultat
+            return Vide()
+        return q
+
+    monkeypatch.setattr(db, "query", query)
+    digest = digest_module.build_digest(db)
+    assert "ancien" not in digest.payload
+    monkeypatch.undo()
+    assert db.query(Digest).count() == 1

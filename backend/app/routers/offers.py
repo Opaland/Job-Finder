@@ -231,6 +231,7 @@ def update_offer(offer_id: int, update: OfferUpdate, db: Session = Depends(get_d
         raise HTTPException(404, "Offre introuvable")
 
     status_change = None
+    relance_consignee = False
     if update.status is not None:
         if update.status not in OFFER_STATUSES:
             raise HTTPException(400, f"Statut inconnu : {update.status}")
@@ -240,6 +241,13 @@ def update_offer(offer_id: int, update: OfferUpdate, db: Session = Depends(get_d
             offer.status_history = history
             status_change = (offer.status, update.status)
             offer.status = update.status
+        elif update.nouvelle_relance and update.status == "relancee":
+            # Deuxième relance : le statut ne change pas, mais elle compte —
+            # c'est elle qui fait passer l'offre en « sans réponse, à classer ? ».
+            history = list(offer.status_history or [])
+            history.append({"status": "relancee", "date": local_now().isoformat(), "par": "utilisateur"})
+            offer.status_history = history
+            relance_consignee = True
     if update.checklist is not None:
         # Fusion avec l'existant : cocher une étape n'en décoche aucune autre.
         # Seules les étapes connues sont retenues, en booléens — la checklist
@@ -275,6 +283,9 @@ def update_offer(offer_id: int, update: OfferUpdate, db: Session = Depends(get_d
         avant, apres = (STATUS_LABELS.get(c, c) for c in status_change)
         log_event(db, "statut", f"« {offer.title} » ({offer.company or 'entreprise inconnue'}) : "
                                 f"{avant} → {apres}", offer.id)
+    if relance_consignee:
+        log_event(db, "statut", f"« {offer.title} » ({offer.company or 'entreprise inconnue'}) : "
+                                "nouvelle relance consignée", offer.id)
     return _offer_detail(db, offer)
 
 

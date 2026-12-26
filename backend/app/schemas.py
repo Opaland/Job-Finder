@@ -92,6 +92,9 @@ class ManualOffer(BaseModel):
 
 class OfferUpdate(BaseModel):
     status: str | None = None
+    # Avec status="relancee" sur une offre DÉJÀ relancée : consigne une relance
+    # de plus dans l'historique (sans cela, la demande ne changeait rien).
+    nouvelle_relance: bool = False
     checklist: dict | None = None
     notes: str | None = None
     favorite: bool | None = None

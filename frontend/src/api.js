@@ -257,6 +257,7 @@ export const GEM_SCORE = 80
 export const estPepite = (offer) =>
   offer.final_score >= GEM_SCORE
   && STATUTS_NON_TRAITES.includes(offer.status)
+  && offer.still_online !== false
   && (offer.description_complete !== false || offer.ai_score != null)
 
 // Seuils alignés à la main avec badge_color (backend/app/services/digest.py,

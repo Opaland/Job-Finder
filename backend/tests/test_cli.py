@@ -8,6 +8,8 @@ from datetime import timedelta
 
 import pytest
 
+from app.services.verrou import ScanDejaEnCours
+
 from app import cli
 from app.models import ScanRun, local_now
 
@@ -130,7 +132,7 @@ def test_le_rappel_part_meme_si_le_scan_est_ignore(db, monkeypatch, capsys):
     _cli_sur(db, monkeypatch, "scan")
 
     def scan_occupe(db, trigger, send_email):
-        raise RuntimeError("Un scan est déjà en cours ailleurs")
+        raise ScanDejaEnCours("Un scan est déjà en cours ailleurs")
 
     monkeypatch.setattr(cli, "run_full_scan", scan_occupe)
     monkeypatch.setattr(cli, "envoyer_rappel_une_fois", lambda db: appels.append(1) or False)
@@ -219,3 +221,21 @@ def test_port_invalide_est_refuse_proprement(monkeypatch, capsys):
         cli.main()
     assert exc.value.code == 2
     assert "numéro de port" in capsys.readouterr().err
+
+
+def test_une_vraie_erreur_n_est_plus_rapportee_comme_un_scan_ignore(db, monkeypatch, capsys):
+    """Seul « un autre scan tourne » vaut scan ignoré (code 0). Toute autre
+    RuntimeError était avalée de la même façon : ni digest, ni email, ni alerte."""
+    _scan_termine(db, timedelta(hours=2))
+    appels = []
+    _cli_sur(db, monkeypatch, "scan")
+
+    def scan_casse(db, trigger, send_email):
+        raise RuntimeError("panne réelle")
+
+    monkeypatch.setattr(cli, "run_full_scan", scan_casse)
+    monkeypatch.setattr(cli, "envoyer_rappel_une_fois", lambda db: appels.append(1) or False)
+    with pytest.raises(RuntimeError, match="panne réelle"):
+        cli.main()
+    assert "Scan ignoré" not in capsys.readouterr().out
+    assert appels == [1]          # le rappel de la veille part quand même

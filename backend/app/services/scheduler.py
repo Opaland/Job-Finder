@@ -15,6 +15,7 @@ from apscheduler.triggers.cron import CronTrigger
 from ..config import settings
 from ..database import SessionLocal
 from ..models import Profile
+from .verrou import ScanDejaEnCours
 
 logger = logging.getLogger("jobfinder.scheduler")
 
@@ -41,7 +42,7 @@ def _daily_job():
             # ça peut se voir — sans lui, l'absence d'email passe pour « rien de
             # nouveau aujourd'hui » plutôt que pour une panne d'envoi.
             log_event(db, "scan", "Scan quotidien terminé, mais l'email du digest n'a pas pu être envoyé.")
-    except RuntimeError as exc:
+    except ScanDejaEnCours as exc:
         logger.warning("Scan quotidien ignoré : %s", exc)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Scan quotidien en erreur")

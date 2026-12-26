@@ -869,7 +869,7 @@ def test_seul_hellowork_declare_sa_page_lisible():
     {"status": "fermee"}, {"status": "refusee"},
     {"still_online": False},
     {"score": 34.9},
-    {"description": "x" * 300},
+    {"description": "x" * 400},   # annonce complète (même seuil que le score)
     {"url": ""},
 ])
 def test_offres_que_l_enrichissement_laisse_tranquilles(db, champs):
@@ -961,3 +961,13 @@ def test_le_scan_enrichit_puis_le_dit_dans_ses_statistiques(db, monkeypatch):
 def test_un_scan_sans_rien_a_enrichir_n_ajoute_aucune_statistique(db, monkeypatch):
     monkeypatch.setattr(scan_module, "ALL_CONNECTORS", [FakeConnector([_offer()])])
     assert "_enrichissement" not in run_scan(db).source_stats
+
+
+
+def test_une_description_entre_300_et_400_caracteres_est_completee_aussi(db):
+    """Angle mort : ni complétée (ancien seuil 300) ni « complète » pour le
+    score et les pépites (seuil 400)."""
+    _courte(db, 1, description="x" * 399)
+    appels = []
+    _enrichir(db, lambda url: appels.append(url) or ANNONCE)
+    assert len(appels) == 1

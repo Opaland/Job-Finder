@@ -5,6 +5,7 @@ import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
 
 from ..models import (
@@ -397,7 +398,16 @@ def build_digest(db: Session, for_date: str | None = None) -> Digest:
     else:
         digest = Digest(date=date_str, payload=payload)
         db.add(digest)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # L'interface et le scan ont créé le digest du jour au même instant :
+        # l'autre a gagné, on met le sien à jour au lieu de perdre l'email.
+        db.rollback()
+        digest = db.query(Digest).filter(Digest.date == date_str).one()
+        digest.payload = payload
+        digest.created_at = local_now()
+        db.commit()
     return digest
 
 

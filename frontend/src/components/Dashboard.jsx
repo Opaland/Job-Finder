@@ -414,8 +414,8 @@ export default function Dashboard({ scanning, goToOffers, goToSources, goToPiste
                   actions={(offre) => (
                     <button
                       className="secondary mini" disabled={busy === offre.id}
-                      title="Tu viens de relancer : passe l'offre au statut « Relancée »"
-                      onClick={() => runAction(offre.id, { status: 'relancee' }, 'Offre passée en « Relancée ».')}
+                      title="Tu viens de relancer : c'est consigné dans l'historique de l'offre"
+                      onClick={() => runAction(offre.id, { status: 'relancee', nouvelle_relance: true }, 'Relance consignée.')}
                     >✉️ Relancée</button>
                   )}
                 />

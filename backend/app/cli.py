@@ -22,6 +22,7 @@ from .services.rappels import envoyer_rappel_une_fois
 from .services.sauvegarde import etat_sauvegardes
 from .services.scan import profile_to_dict, run_full_scan
 from .services.seeding import ensure_profile
+from .services.verrou import ScanDejaEnCours
 
 # Un scan ignoré parce qu'un autre processus tient déjà le verrou est normal
 # (chevauchement bref entre l'interface et la tâche planifiée) — mais si AUCUN
@@ -126,7 +127,7 @@ def main():
             try:
                 try:
                     run, digest, sent = run_full_scan(db, trigger="quotidien", send_email=True)
-                except RuntimeError as exc:
+                except ScanDejaEnCours as exc:
                     _signaler_scan_ignore(db, exc)
                     return
                 print(f"Scan terminé : {run.new_count} nouvelle(s) offre(s), {run.error_count} erreur(s).")

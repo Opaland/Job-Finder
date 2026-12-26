@@ -17,13 +17,13 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..connectors import ALL_CONNECTORS
 from ..connectors.base import resume_erreur
-from ..models import STATUTS_CLOS, Offer, Profile, ScanRun, local_now
+from ..models import DESCRIPTION_COMPLETE_MIN, STATUTS_CLOS, Offer, Profile, ScanRun, local_now
 from .claude_ai import ai_score_offer, cli_available
 from .diagnostic import CHAMPS_ATTENDUS, champs_vides_sur_toutes_les_offres
-from .enrich import LONGUEUR_MINIMALE, fetch_full_description
+from .enrich import fetch_full_description
 from .scoring import combined_score, score_offer
 from .textutils import fingerprint, normalize, titles_similar
-from .verrou import verrou_scan
+from .verrou import ScanDejaEnCours, verrou_scan
 
 logger = logging.getLogger("jobfinder.scan")
 
@@ -152,7 +152,9 @@ def enrichir_offres_courtes(
             Offer.still_online.is_(True),
             Offer.status.notin_(STATUTS_CLOS),
             Offer.score >= settings.enrich_min_score,
-            func.length(Offer.description) < LONGUEUR_MINIMALE,
+            # Même seuil que le score et les pépites : entre 300 et 400
+            # caractères, une offre n'était ni complétée ni « complète ».
+            func.length(Offer.description) < DESCRIPTION_COMPLETE_MIN,
             Offer.url != "",
         )
         .order_by(Offer.score.desc(), Offer.id)
@@ -259,7 +261,7 @@ def run_scan(db: Session, trigger: str = "manuel") -> ScanRun:
     verrou de fichier (l'interface et la tâche planifiée sont deux processus).
     """
     if not _scan_lock.acquire(blocking=False):
-        raise RuntimeError("Un scan est déjà en cours")
+        raise ScanDejaEnCours("Un scan est déjà en cours")
     try:
         with verrou_scan():
             return _executer_scan(db, trigger)
@@ -481,6 +483,12 @@ def run_full_scan(db: Session, trigger: str, send_email: bool):
     # scan quotidien de l'appli ouverte et le scan manuel en profitent tous —
     # qui ne lance que des scans manuels a autant besoin d'être protégé.
     sauvegarde_automatique(db)
+    # Le scan a pu durer vingt minutes (affinage IA) : ce que cette session a
+    # chargé au début est peut-être périmé (statut changé entre-temps depuis
+    # l'interface). Sans cela, l'email annonçait « à relancer » une offre
+    # postulée à l'instant — le filtre SQL voyait la ligne fraîche, le contenu
+    # lisait l'objet ancien.
+    db.expire_all()
     digest = build_digest(db)
     sent = send_digest_email(db, digest) if send_email else False
     return run, digest, sent

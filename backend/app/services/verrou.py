@@ -34,6 +34,15 @@ MESSAGE_SCAN_AILLEURS = (
 )
 
 
+class ScanDejaEnCours(RuntimeError):
+    """Un autre scan tourne : celui-ci est IGNORÉ, ce n'est pas une panne.
+
+    Sous-classe de RuntimeError pour les appelants historiques ; la CLI et le
+    planificateur n'attrapent qu'elle, pour qu'une vraie erreur d'exécution ne
+    soit plus rapportée comme un simple « scan ignoré » (code de sortie 0).
+    """
+
+
 def _essayer_de_verrouiller(descripteur: int) -> bool:
     """Verrou exclusif non bloquant. True si obtenu, False s'il est déjà pris."""
     if fcntl is not None:
@@ -77,7 +86,7 @@ def verrou_scan(chemin: Path | None = None):
     fichier = open(chemin, "a+b")
     try:
         if not _essayer_de_verrouiller(fichier.fileno()):
-            raise RuntimeError(MESSAGE_SCAN_AILLEURS)
+            raise ScanDejaEnCours(MESSAGE_SCAN_AILLEURS)
         try:
             yield
         finally:
@@ -95,5 +104,5 @@ def verrou_disponible(chemin: Path | None = None) -> bool:
     try:
         with verrou_scan(chemin):
             return True
-    except RuntimeError:
+    except ScanDejaEnCours:
         return False
