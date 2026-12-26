@@ -73,7 +73,14 @@ export default function OfferDetail({ offerId, onClose }) {
       "Tu as une simulation d'entretien en cours, non enregistrée — continuer l'effacera "
       + 'définitivement. Continuer ?'
     )
-  const tryClose = () => { if (confirmerPerteSimulation()) onClose() }
+  // Échap ferme le tiroir sans que le champ en cours perde le focus : on le lui
+  // retire d'abord, pour que son enregistrement (onBlur) parte — sinon la note
+  // ou la lettre en cours de frappe était perdue sans un mot.
+  const tryClose = () => {
+    if (!confirmerPerteSimulation()) return
+    document.activeElement?.blur?.()
+    onClose()
+  }
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') tryClose() }
