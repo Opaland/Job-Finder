@@ -6,7 +6,9 @@ Usage :
     python -m app.cli rappel     # rappel des entretiens/actions de demain (jamais deux fois le même)
     python -m app.cli sources    # diagnostic : ce que chaque source renvoie vraiment
     python -m app.cli sources --brut   # + fige les réponses brutes dans data/diagnostic/
+    python -m app.cli port 8000  # vérifie que le port est libre avant de démarrer (start.bat)
 """
+import socket
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -17,6 +19,7 @@ from .models import Profile, ScanRun, local_now
 from .services.digest import build_digest, send_digest_email
 from .services.emailer import smtp_configured
 from .services.rappels import envoyer_rappel_une_fois
+from .services.sauvegarde import etat_sauvegardes
 from .services.scan import profile_to_dict, run_full_scan
 from .services.seeding import ensure_profile
 
@@ -66,8 +69,55 @@ def _rappel_de_la_veille(db) -> None:
           else "Rappel de la veille : rien à envoyer (rien demain, déjà envoyé, ou email non configuré).")
 
 
+def _afficher_sauvegarde(db) -> None:
+    """Trace de la sauvegarde du jour dans data/scan-quotidien.log.
+
+    Un échec s'affiche mais ne change pas le code de sortie : le scan, lui, a
+    réussi — l'alerte est dans l'onglet Sources & réglages et dans le journal.
+    """
+    etat = etat_sauvegardes(db)
+    if etat["echec"]:
+        print(f"ATTENTION : {etat['echec']}", file=sys.stderr)
+    elif etat["derniere"]:
+        print(f"Sauvegarde automatique : {etat['nombre']} conservée(s) dans {etat['dossier']} "
+              f"(dernière : {etat['derniere'].replace('T', ' ')}).")
+
+
+def port_libre(port: int, hote: str = "127.0.0.1") -> bool:
+    """Peut-on écouter sur ce port ? (vrai essai d'écoute, refermé aussitôt)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as essai:
+        try:
+            essai.bind((hote, port))
+        except OSError:
+            return False
+    return True
+
+
+def _verifier_port(arguments: list[str]) -> None:
+    """Sans ce contrôle, uvicorn s'arrête sur un « [Errno 10048] » en anglais
+    que rien ne relie à sa cause la plus fréquente : l'appli tourne déjà."""
+    try:
+        port = int(arguments[0]) if arguments else 8000
+    except ValueError:
+        print(f"ERREUR : « {arguments[0]} » n'est pas un numéro de port.", file=sys.stderr)
+        sys.exit(2)
+    if port_libre(port):
+        return
+    print(
+        f"ERREUR : le port {port} est déjà utilisé. Job Finder tourne probablement déjà "
+        f"dans une autre fenêtre : ouvre simplement http://127.0.0.1:{port} dans ton "
+        "navigateur. Sinon, ferme le programme qui occupe ce port, puis relance.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
 def main():
     command = sys.argv[1] if len(sys.argv) > 1 else "scan"
+    if command == "port":
+        # Avant toute ouverture de la base : ce contrôle ne doit rien toucher.
+        _verifier_port(sys.argv[2:])
+        return
     ensure_schema_avec_verrou(engine)
     db = SessionLocal()
     try:
@@ -81,6 +131,7 @@ def main():
                     return
                 print(f"Scan terminé : {run.new_count} nouvelle(s) offre(s), {run.error_count} erreur(s).")
                 print(f"Digest du {digest.date} construit (email envoyé : {sent}).")
+                _afficher_sauvegarde(db)
                 if smtp_configured() and not sent:
                     print(
                         "ERREUR : l'email du digest n'a pas pu être envoyé alors que le SMTP "

@@ -15,6 +15,7 @@ const KIND_META = {
   cv: ['📄', 'CV'],
   restauration: ['💾', 'Restauration'],
   rappel: ['🔔', 'Rappel'],
+  sauvegarde: ['🗄️', 'Sauvegarde'],
 }
 
 const PAGE = 100

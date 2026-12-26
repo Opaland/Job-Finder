@@ -20,6 +20,7 @@ from ..models import (
     ScanRun,
     local_now,
 )
+from .diagnostic import sources_en_panne
 from .echeances import offres_avec_interview_dans
 from .emailer import send_email, smtp_configured, texte_html as _txt
 from .libelles import libelle_source
@@ -376,6 +377,7 @@ def build_digest(db: Session, for_date: str | None = None) -> Digest:
             "error_count": last_run.error_count,
             "source_stats": last_run.source_stats,
         } if last_run else None,
+        "sources_en_panne": sources_en_panne(db),
     }
 
     digest = db.query(Digest).filter(Digest.date == date_str).one_or_none()
@@ -421,6 +423,15 @@ def sujet_digest(payload: dict) -> str:
     ]
     contenu = " · ".join(s for s in segments if s)
     return f"Job Finder — {contenu or 'rien de nouveau ce ' + str(payload.get('date', 'matin'))}"
+
+
+def _alerte_pannes_html(payload: dict) -> str:
+    """Ligne d'alerte de l'email : sources en panne durable (vide s'il n'y en a pas)."""
+    return "".join(
+        f"<p style='color:#cf222e;font-weight:bold;margin-top:0'>⚠️ {_txt(p['label'])} en panne depuis "
+        f"{p['scans']} scans (depuis le {_txt(p['depuis'])}) : {_txt(p['derniere_erreur'])} — {_txt(p['conseil'])}.</p>"
+        for p in payload.get("sources_en_panne") or []
+    )
 
 
 def digest_html(payload: dict) -> str:
@@ -470,6 +481,7 @@ def digest_html(payload: dict) -> str:
 <html><body style="font-family:Segoe UI,Arial,sans-serif;color:#1f2328;max-width:760px">
 <h2 style="margin-bottom:2px">Job Finder — point du {payload['date']}</h2>
 <p style="color:#57606a;margin-top:0">{scan_line}</p>
+{_alerte_pannes_html(payload)}
 
 {f'''<h3 style="color:#1a7f37">🗣️ Entretiens à venir ({len(payload["interviews"])})</h3>
 <ul style="margin-top:4px">{"".join(ligne_entretien(e) for e in payload["interviews"])}</ul>''' if payload.get("interviews") else ''}

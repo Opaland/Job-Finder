@@ -42,7 +42,7 @@ function StatusRow({ offer }) {
   )
 }
 
-export default function Dashboard({ scanning, goToOffers }) {
+export default function Dashboard({ scanning, goToOffers, goToSources }) {
   const [digest, setDigest] = useState(null)
   const [error, setError] = useState(null)
   const [semaine, setSemaine] = useState(null)
@@ -85,6 +85,22 @@ export default function Dashboard({ scanning, goToOffers }) {
     <div>
       <h1>Tableau de bord</h1>
       <p className="page-sub">Point du {digest.date} — état des lieux de ta recherche</p>
+
+      {p.sources_en_panne?.length > 0 && (
+        <div className="card" role="alert" style={{ borderColor: '#f1aeb5', borderLeft: '4px solid #cf222e', padding: '10px 14px' }}>
+          {p.sources_en_panne.map((s) => (
+            <div key={s.name} className="error-text">
+              <b>🚨 {s.label} en panne depuis {s.scans} scans (depuis le {s.depuis})</b> — {s.derniere_erreur}
+            </div>
+          ))}
+          <p className="hint" style={{ margin: '4px 0 0' }}>
+            Tant qu'une source est en panne, ses offres te manquent sans bruit : {p.sources_en_panne[0].conseil}.
+          </p>
+          <div style={{ marginTop: 8 }}>
+            <button className="secondary" onClick={goToSources}>Ouvrir Sources & réglages →</button>
+          </div>
+        </div>
+      )}
 
       <div className="cards-row">
         <div className="stat"><div className="value">{p.total_offers}</div><div className="label">Offres suivies</div></div>

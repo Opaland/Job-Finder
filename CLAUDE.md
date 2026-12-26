@@ -83,18 +83,14 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   test_justificatif.py), marche 91 % (91/100 — 9 mutants équivalents vérifiés à la
   main : limites de plausibilité salariale qui retombent de toute façon hors bornes
   dans les deux cas, `title`/`description` jamais `None` en pratique, `or 0` déjà
-  garanti ailleurs), sauvegarde 67 % (8/12 — ajouté après l'audit complet du 12/12,
-  jamais mesuré jusque-là ; 2 vrais trous corrigés : la purge des copies de sécurité
-  ne gardait que le bon NOMBRE de copies sans jamais vérifier que ce sont les plus
-  RÉCENTES (`reverse=True` muté en `False` à la ligne 106, survivant — un mauvais
-  sens de tri aurait pu garder indéfiniment les 3 plus vieilles copies au lieu des 3
-  plus récentes), et l'assertion de test comparait le nombre de copies gardées à la
-  même constante que le code testé, donc indifférente à sa valeur (corrigé : nombre
-  attendu écrit en dur) ; 4 mutants équivalents vérifiés à la main (reproduits
-  directement) : `delete=False`→`True` sur le fichier temporaire de `creer_sauvegarde`
-  (ligne 30) et `missing_ok=True`→`False` sur trois `unlink()` (lignes 40, 101, 108)
-  n'ont aucun effet observable, le fichier étant à chaque fois recréé par
-  `sqlite3.connect()` ou garanti déjà présent au moment de l'appel). Un survivant =
+  garanti ailleurs), sauvegarde 90 % (47/52 — 5 équivalents ; mesuré depuis l'audit complet du 12/12, qui y a
+  corrigé 2 vrais trous : la purge des copies de sécurité ne vérifiait pas que les
+  copies gardées sont les plus RÉCENTES, et l'assertion de test comparait leur nombre
+  à la constante du code testé ; module étendu le 26/12 avec la sauvegarde
+  automatique — mutants équivalents vérifiés à la main : `delete=False`→`True` sur le
+  fichier temporaire de `creer_sauvegarde` et des `unlink(missing_ok=True)`→`False`
+  sur des fichiers qui existent toujours à cet endroit, ou dont l'erreur est de toute
+  façon absorbée par le `except OSError` voisin). Un survivant =
   une ligne cassable sans que rien ne le signale — les neuf modules du projet sont
   désormais mesurés, chaque survivant restant documenté comme équivalent (preuve à
   la main, pas une excuse).
@@ -151,6 +147,16 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
   (connectors/base.py) fige les réponses réelles pour en faire des fixtures.
 - `backend/app/services/diagnostic.py` — « que renvoie vraiment chaque source ? ». Détecte la
   source qui *réussit à vide* (champ manquant sur toutes les offres), invisible pendant un scan.
+- `backend/app/services/sauvegarde.py` — sauvegarde/restauration. `sauvegarde_automatique()` est
+  appelée par `run_full_scan()` après chaque scan réussi : au plus une par jour, dans
+  `settings.backup_dir` (défaut `data/sauvegardes`, `BACKUP_DIR` du .env), vérifiée
+  (`PRAGMA integrity_check`) AVANT la rotation (7 quotidiennes + 1/semaine sur 8 semaines,
+  fonction pure `sauvegardes_a_garder()`). Elle ne lève jamais (échec → journal d'activité, type
+  `sauvegarde`, relu par `etat_sauvegardes()` pour l'alerte de l'onglet Sources) et la rotation ne
+  touche que les fichiers au motif strict `MOTIF_AUTO`.
+- `sources_en_panne()` (services/diagnostic.py) — panne durable = 3 scans terminés consécutifs en
+  échec (erreurs et 0 offre) d'une source activée ; exposée par `/api/sources` (`en_panne`) et par
+  la clé `sources_en_panne` du digest (tableau de bord + email).
 - `backend/app/services/scoring.py` — score 0-100 déterministe et expliqué (breakdown en
   français). Toute modification doit passer par `rescore_offer()` (services/scan.py), utilisé par
   le scan, le recalcul global et l'enrichissement.

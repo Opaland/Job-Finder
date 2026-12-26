@@ -101,8 +101,17 @@ echo  Job Finder demarre sur http://127.0.0.1:8000
 echo  Laisse cette fenetre ouverte ^(scan quotidien automatique^).
 echo  Ctrl+C pour arreter.
 echo ============================================================
-start "" http://127.0.0.1:8000
 cd backend
+REM Port deja pris = presque toujours Job Finder deja lance dans une autre
+REM fenetre : message clair en francais plutot que l'erreur brute d'uvicorn.
+venv\Scripts\python -m app.cli port 8000
+if errorlevel 1 (
+    echo.
+    start "" http://127.0.0.1:8000
+    pause
+    exit /b 1
+)
+start "" http://127.0.0.1:8000
 venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 echo.
 echo [INFO] Le serveur s'est arrete. Message d'erreur eventuel ci-dessus.

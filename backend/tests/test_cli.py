@@ -150,3 +150,72 @@ def test_un_rappel_qui_plante_ne_fait_pas_echouer_le_scan(db, monkeypatch, capsy
     monkeypatch.setattr(cli, "envoyer_rappel_une_fois", rappel_casse)
     cli.main()  # ne lève pas
     assert "Rappel de la veille impossible" in capsys.readouterr().err
+
+
+# --- Sauvegarde automatique : trace dans le journal de la tâche planifiée --------
+
+def _scan_factice(monkeypatch):
+    run = ScanRun(status="termine", new_count=3, error_count=0)
+    digest = type("DigestFactice", (), {"date": "2026-10-08"})()
+    monkeypatch.setattr(cli, "run_full_scan", lambda db, trigger, send_email: (run, digest, False))
+    monkeypatch.setattr(cli, "smtp_configured", lambda: False)
+    monkeypatch.setattr(cli, "ensure_schema_avec_verrou", lambda engine: None)
+    monkeypatch.setattr(cli, "ensure_profile", lambda db: None)
+    monkeypatch.setattr("sys.argv", ["cli", "scan"])
+
+
+def test_le_scan_cli_trace_la_sauvegarde_du_jour(db, monkeypatch, capsys):
+    from app.services.sauvegarde import sauvegarde_automatique
+
+    sauvegarde_automatique(db)
+    _scan_factice(monkeypatch)
+    monkeypatch.setattr(cli, "SessionLocal", lambda: db)
+    cli.main()
+    sortie = capsys.readouterr()
+    assert "Sauvegarde automatique : 1 conservée(s)" in sortie.out
+    assert sortie.err == ""
+
+
+def test_une_sauvegarde_en_echec_s_affiche_sans_faire_echouer_le_scan(db, monkeypatch, capsys):
+    import app.services.sauvegarde as sauvegarde_module
+
+    monkeypatch.setattr(sauvegarde_module, "creer_sauvegarde",
+                        lambda chemin: (_ for _ in ()).throw(OSError("disque plein")))
+    sauvegarde_module.sauvegarde_automatique(db)
+    _scan_factice(monkeypatch)
+    monkeypatch.setattr(cli, "SessionLocal", lambda: db)
+    cli.main()  # pas de SystemExit : le scan a réussi
+    sortie = capsys.readouterr()
+    assert "ATTENTION : Sauvegarde automatique en échec" in sortie.err and "disque plein" in sortie.err
+
+
+# --- Port déjà pris au démarrage (start.bat) --------------------------------------
+
+def test_port_occupe_donne_un_message_francais_et_un_code_d_erreur(monkeypatch, capsys):
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as occupant:
+        occupant.bind(("127.0.0.1", 0))
+        occupant.listen(1)
+        port = occupant.getsockname()[1]
+        assert cli.port_libre(port) is False
+        monkeypatch.setattr("sys.argv", ["cli", "port", str(port)])
+        with pytest.raises(SystemExit) as exc:
+            cli.main()
+        assert exc.value.code == 1
+        erreur = capsys.readouterr().err
+        assert f"le port {port} est déjà utilisé" in erreur and f"http://127.0.0.1:{port}" in erreur
+    # Libéré : le même contrôle passe, sans rien afficher ni toucher à la base.
+    assert cli.port_libre(port) is True
+    monkeypatch.setattr(cli, "ensure_schema_avec_verrou",
+                        lambda engine: (_ for _ in ()).throw(AssertionError("la base ne doit pas être ouverte")))
+    cli.main()
+    assert capsys.readouterr().err == ""
+
+
+def test_port_invalide_est_refuse_proprement(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["cli", "port", "huit-mille"])
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 2
+    assert "numéro de port" in capsys.readouterr().err

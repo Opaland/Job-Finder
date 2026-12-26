@@ -391,7 +391,18 @@ export async function demoRequest(path, options = {}) {
     state.contacts = state.contacts.filter((c) => c.id !== Number(contactMatch[1]))
     return { deleted: true }
   }
-  if (route === '/api/sources') return data.sources
+  if (route === '/api/sources') {
+    // Sauvegarde automatique simulée : « hier à 07:31 », comme après un scan quotidien.
+    const hier = new Date(Date.now() - 86400000)
+    hier.setHours(7, 31, 0, 0)
+    return {
+      ...data.sources,
+      sauvegardes: {
+        dossier: 'data/sauvegardes', meme_disque: true, nombre: 9, derniere: hier.toISOString(),
+        perimee: false, echec: null, alerte: false,
+      },
+    }
+  }
   if (route === '/api/market/skills') {
     // Comptage réel sur les descriptions des offres d'exemple.
     const taxonomie = ['selenium', 'playwright', 'cypress', 'jira', 'ci/cd', 'api rest', 'jmeter',

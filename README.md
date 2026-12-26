@@ -60,7 +60,7 @@ Tout est modifiable dans l'onglet **Profil & CV**.
 | **Statistiques** | KPI, activité 30 jours, pipeline, sources, distribution des scores, réactivité des entreprises (délais de réponse) |
 | **Pépites & objectif** | Offres score ≥ 80 mises en avant partout ; objectif de candidatures hebdomadaire avec jauge. *Seuil abaissé de 85 à 80 (§10) : le marché QA lyonnais réel plafonne de fait autour de 78-82.* |
 | **Personnalisation** | Pondérations du score réglables, requêtes de scan configurables, mode sombre |
-| **Données** | Enrichissement de description depuis le site d'origine, export Excel du suivi, sauvegarde et restauration de la base en un clic, migration automatique du schéma |
+| **Données** | Enrichissement de description depuis le site d'origine, export Excel du suivi, **sauvegarde automatique quotidienne** (§5.1) et restauration de la base en un clic, migration automatique du schéma |
 | **Notes & favoris** | Notes libres, favoris ★, historique des statuts par offre |
 | **Entretiens** | Entretiens datés par offre, carte « Prochains entretiens », compte-rendu structuré qui planifie la relance |
 | **Checklist** | CV adapté / lettre prête / envoyée / relancée, avancement visible dans la liste |
@@ -198,6 +198,43 @@ Le digest est envoyé chaque matin après le scan (si le SMTP est configuré). A
 - **Les deux à la fois, c'est sans risque** : un verrou de fichier (`data/scan.lock`) empêche
   l'application et la tâche planifiée de scanner en même temps. Le second arrivé s'arrête
   proprement — la tâche planifiée affiche « Scan ignoré », l'interface un message d'attente.
+
+### 5.1 Sauvegarde automatique
+
+Après chaque scan réussi (quotidien, tâche planifiée ou manuel), l'application copie la base dans
+`data/sauvegardes/` — **au plus une fois par jour**, sous le nom `jobfinder_auto_AAAA-MM-JJ_HHMMSS.db`.
+La copie est vérifiée (contrôle d'intégrité SQLite) avant d'être gardée, puis la rotation conserve
+**les 7 dernières + 1 par semaine sur 8 semaines** (une quinzaine de fichiers au plus). La rotation ne
+supprime que les fichiers portant exactement ce nom : rien d'autre dans le dossier n'est touché.
+
+- **Où le voir** : Sources & réglages → Sauvegarde (« Dernière sauvegarde automatique : hier à 07:31… »).
+  La ligne passe en rouge si la dernière a plus de 3 jours ou si la dernière tentative a échoué ;
+  chaque sauvegarde (et chaque échec) est aussi dans l'onglet Activité. Un échec de sauvegarde ne fait
+  jamais échouer le scan.
+- **Restaurer** : Sources & réglages → « Restaurer une sauvegarde… » et choisir un fichier de
+  `data/sauvegardes/`.
+- ⚠️ **Par défaut, ces sauvegardes sont sur le même disque que la base.** Elles protègent d'une fausse
+  manœuvre ou d'une base abîmée, **pas d'une panne de disque ni d'un vol du PC**. Pour ça, indique un
+  dossier synchronisé dans `.env` :
+
+  ```
+  BACKUP_DIR=C:\Users\cedric\OneDrive\JobFinder
+  ```
+
+  (chemin absolu, ou relatif à la racine du projet ; un dossier OneDrive / Google Drive, un partage
+  NAS, une clé USB). Avec Docker, monte un second volume et pointe `BACKUP_DIR` dessus — exemple
+  commenté dans `docker-compose.yml`. Ces fichiers contiennent ton CV, tes lettres et tes notes :
+  choisis un dossier privé.
+
+**Source en panne durable.** Une source activée dont les **3 derniers scans consécutifs** ont échoué
+(erreur et aucune offre) est signalée en rouge sur le tableau de bord, dans l'email du matin et dans
+Sources & réglages (« En panne depuis N scans (depuis le JJ/MM) » + la dernière erreur). L'alerte
+disparaît dès qu'un scan réussit, ou quand tu désactives la source — c'est le cas à prévoir pour
+Welcome to the Jungle tant que sa clé est refusée (§10).
+
+**Journal de la tâche planifiée.** `data/scan-quotidien.log` est renommé en `.log.1` au-delà de 1 Mo
+(il ne grossit plus indéfiniment). Si `start.bat` trouve le port 8000 déjà pris, il le dit en français
+et ouvre l'application déjà lancée au lieu de s'arrêter sur une erreur d'uvicorn.
 
 ## 6. IA locale (session Claude Code)
 
@@ -386,8 +423,8 @@ architecture, et une maintenance sans fin pour un gain nul par rapport à
 l'option 9.1.
 
 En revanche, un tel NAS reste **parfait comme destination de sauvegarde** :
-copier `data\jobfinder.db` (ou le fichier produit par le bouton Sauvegarde) vers
-un dossier partagé du NAS, manuellement ou via une tâche planifiée.
+pointer `BACKUP_DIR` (§5.1) sur un dossier partagé du NAS, et les sauvegardes
+automatiques quotidiennes y atterrissent toutes seules.
 
 ## 10. Limites connues (assumées)
 
@@ -395,6 +432,8 @@ Relevées en interrogeant les vraies sources, pas déduites du code.
 
 - **Welcome to the Jungle est en panne.** Clé Algolia publique invalide et plus exposée par le site :
   la source remonte un HTTP 403 explicite à chaque scan. Détail et contournement en §3.4.
+  Elle est signalée « en panne durable » (§5.1) tant qu'elle reste activée : désactive-la dans
+  Sources & réglages, ou corrige sa clé.
 - **Les descriptions APEC sont tronquées à 283 caractères.** C'est ce que renvoie son service ; la page
   de détail refuse la lecture automatique (401). Le score et l'avis IA lisent donc un résumé. Vérifié sur
   30 offres : la troncature est systématique, ce n'est pas un défaut du connecteur.

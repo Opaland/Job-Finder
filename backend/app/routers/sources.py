@@ -6,7 +6,9 @@ from ..database import get_db
 from ..models import Profile, ScanRun
 from ..services import scheduler
 from ..services.claude_ai import cli_available
+from ..services.diagnostic import sources_en_panne
 from ..services.emailer import smtp_configured
+from ..services.sauvegarde import etat_sauvegardes
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
 
@@ -42,6 +44,9 @@ def list_sources(db: Session = Depends(get_db)):
         .limit(120)
         .all()
     )
+
+    # Panne durable : au moins trois scans consécutifs en échec (issue #76).
+    pannes = {p["name"]: p for p in sources_en_panne(db, runs=runs_longue_portee)}
 
     def dernier_resultat(name: str) -> dict | None:
         """Dernier scan où cette source a réellement ramené des offres, ou
@@ -80,6 +85,7 @@ def list_sources(db: Session = Depends(get_db)):
                 "last_stats": stats.get(c.name),
                 "history": history(c.name),
                 "dernier_resultat": dernier_resultat(c.name),
+                "en_panne": pannes.get(c.name),
             }
             for c in ALL_CONNECTORS
         ],
@@ -92,4 +98,5 @@ def list_sources(db: Session = Depends(get_db)):
             "configured": smtp_configured(),
         },
         "next_daily_scan": scheduler.next_run_time(),
+        "sauvegardes": etat_sauvegardes(db),
     }

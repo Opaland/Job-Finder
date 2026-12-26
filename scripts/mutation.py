@@ -65,18 +65,22 @@ CIBLES = {
     "digest": (
         "app/services/digest.py",
         ["tests/test_digest_enrich.py", "tests/test_digest_matin.py", "tests/test_entretiens.py",
-         "tests/test_ia_v3.py"],
+         "tests/test_ia_v3.py", "tests/test_sources_router.py"],
     ),
     "diagnostic": (
         "app/services/diagnostic.py",
-        ["tests/test_diagnostic.py", "tests/test_scan_dedupe.py"],
+        # test_sources_router.py : c'est lui qui exerce sources_en_panne() (issue #76).
+        ["tests/test_diagnostic.py", "tests/test_scan_dedupe.py", "tests/test_sources_router.py"],
+    ),
+    # Ajouté après l'audit complet du 12/12 : jamais mesuré jusque-là alors
+    # que c'est le code qui protège de la perte de données en cas de panne.
+    "sauvegarde": (
+        "app/services/sauvegarde.py",
+        ["tests/test_sauvegarde_auto.py", "tests/test_restore.py"],
     ),
     "justificatif": ("app/services/justificatif.py", ["tests/test_justificatif.py"]),
     "marche": ("app/services/marche.py", ["tests/test_marche.py"]),
     "verrou": ("app/services/verrou.py", ["tests/test_verrou.py", "tests/test_cli.py"]),
-    # Ajouté après l'audit complet du 12/12 : jamais mesuré jusque-là alors
-    # que c'est le code qui protège de la perte de données en cas de panne.
-    "sauvegarde": ("app/services/sauvegarde.py", ["tests/test_restore.py"]),
 }
 
 
