@@ -493,7 +493,10 @@ export async function demoRequest(path, options = {}) {
   if (route === '/api/scans' && method === 'POST') throw new Error(LOCAL_ONLY)
   if (route === '/api/scans/status') return { running: false, scan_id: null }
   if (route === '/api/scans') return data.scans
-  if (route === '/api/digests/today') return data.digest
+  if (route === '/api/digests/today') {
+    // Le réseau est vivant dans la démo : on le recalcule à chaque affichage.
+    return { ...data.digest, payload: { ...data.digest.payload, pistes_a_traiter: pistesATraiter() } }
+  }
   if (route === '/api/digests') return [data.digest]
   if (route === '/api/digests/weekly-summary') {
     const compte = (statut) => state.offers.filter((o) =>

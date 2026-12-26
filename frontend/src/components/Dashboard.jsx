@@ -72,7 +72,7 @@ function StatusRow({ offer, actions }) {
   )
 }
 
-export default function Dashboard({ scanning, goToOffers, goToSources }) {
+export default function Dashboard({ scanning, goToOffers, goToSources, goToPistes }) {
   const [digest, setDigest] = useState(null)
   const [error, setError] = useState(null)
   const [semaine, setSemaine] = useState(null)
@@ -262,6 +262,24 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {p.pistes_a_traiter?.length > 0 && (
+        <div className="card" style={{ borderLeft: '4px solid #8250df' }}>
+          <h2>🤝 Réseau à entretenir ({p.pistes_a_traiter.length})</h2>
+          <p className="hint" style={{ marginTop: 0 }}>
+            Le marché caché : les postes qui ne passent jamais par une annonce.
+          </p>
+          <ul style={{ margin: '4px 0 10px', paddingLeft: 20 }}>
+            {p.pistes_a_traiter.slice(0, 5).map((piste) => (
+              <li key={piste.piste_id} style={{ marginBottom: 4 }}>{piste.libelle}</li>
+            ))}
+          </ul>
+          {p.pistes_a_traiter.length > 5 && (
+            <p className="hint">+ {p.pistes_a_traiter.length - 5} autre(s) dans l'onglet Pistes.</p>
+          )}
+          <button className="secondary" onClick={goToPistes}>Ouvrir mes pistes →</button>
         </div>
       )}
 

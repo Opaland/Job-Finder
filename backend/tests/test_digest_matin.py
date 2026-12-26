@@ -365,3 +365,30 @@ def test_nouvelles_offres_excluent_les_closes(db):
     payload = build_digest(db).payload
     assert payload["new_count"] == 2
     assert [o["title"] for o in payload["new_offers"]] == ["Nouvelle ouverte", "Déjà postulée"]
+
+
+# --- Marché caché : les pistes à traiter entrent dans le point du jour --------
+
+def test_les_pistes_a_traiter_sont_dans_le_digest_et_l_email(db):
+    from app.models import Piste
+    from app.services.digest import build_digest, digest_html, sujet_digest
+
+    db.add(Piste(organisation="Éditeur Exemple SAS", personne_nom="Camille Exemple",
+                 statut="a_contacter", next_action_date=local_now() - timedelta(days=1),
+                 next_action_note="Envoyer le message"))
+    db.commit()
+
+    payload = build_digest(db).payload
+    assert [p["motif"] for p in payload["pistes_a_traiter"]] == ["action"]
+    assert "1 piste réseau" in sujet_digest(payload)
+    html = digest_html(payload)
+    assert "Réseau à entretenir (1)" in html and "Éditeur Exemple SAS" in html
+
+
+def test_sans_piste_a_traiter_ni_section_ni_segment(db):
+    from app.services.digest import build_digest, digest_html, sujet_digest
+
+    payload = build_digest(db).payload
+    assert payload["pistes_a_traiter"] == []
+    assert "piste" not in sujet_digest(payload)
+    assert "Réseau à entretenir" not in digest_html(payload)

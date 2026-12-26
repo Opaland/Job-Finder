@@ -24,6 +24,7 @@ from .diagnostic import sources_en_panne
 from .echeances import offres_avec_interview_dans
 from .emailer import send_email, smtp_configured, texte_html as _txt
 from .libelles import libelle_source
+from .pistes import pistes_a_traiter
 from .textutils import parse_iso_dt
 
 logger = logging.getLogger("jobfinder.digest")
@@ -385,6 +386,8 @@ def build_digest(db: Session, for_date: str | None = None) -> Digest:
             "source_stats": last_run.source_stats,
         } if last_run else None,
         "sources_en_panne": sources_en_panne(db),
+        # Marché caché : contacts à relancer, actions réseau dues (module Pistes).
+        "pistes_a_traiter": pistes_a_traiter(db),
     }
 
     digest = db.query(Digest).filter(Digest.date == date_str).one_or_none()
@@ -424,6 +427,7 @@ def sujet_digest(payload: dict) -> str:
         segment(sum(1 for e in payload.get("interviews") or [] if e.get("aujourdhui")),
                 "entretien aujourd'hui", "entretiens aujourd'hui"),
         segment(len(payload.get("todo_today") or []), "action", "actions"),
+        segment(len(payload.get("pistes_a_traiter") or []), "piste réseau", "pistes réseau"),
         segment(len(payload.get("gems") or []), "pépite", "pépites"),
         segment(len(payload.get("to_relaunch") or []), "relance", "relances"),
         segment(payload.get("new_count") or 0, "nouvelle", "nouvelles"),
@@ -507,6 +511,9 @@ def digest_html(payload: dict) -> str:
     f"<a href='{_txt(a['url'])}'>{_txt(a['title'])}</a> <span style='color:#57606a'>— {_txt(a['company'])}</span></td></tr>"
     for a in payload["todo_today"]
 )}</table>''' if payload.get("todo_today") else ''}
+
+{f'''<h3>🤝 Réseau à entretenir ({len(payload["pistes_a_traiter"])})</h3>
+<ul style="margin-top:4px">{"".join(f"<li style='margin-bottom:4px'>{_txt(p['libelle'])}</li>" for p in payload["pistes_a_traiter"])}</ul>''' if payload.get("pistes_a_traiter") else ''}
 
 {f'''<h3 style="color:#1a7f37">💎 Pépites à regarder en priorité ({len(payload["gems"])})</h3>
 <p style="color:#57606a;margin-top:0">Score ≥ {GEM_SCORE} sur une annonce complète ou confirmé par l'IA, pas encore traitées.</p>
