@@ -186,6 +186,7 @@ export const SOURCE_LABELS = {
   wttj: 'Welcome to the Jungle',
   apec: 'APEC',
   hellowork: 'HelloWork',
+  freework: 'Free-Work',
   manuelle: 'Ajout manuel',
 }
 

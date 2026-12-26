@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, formatDate, GEM_SCORE, scoreColor, SOURCE_LABELS, STATUS_LABELS } from '../api.js'
+import { api, DEMO, downloadFile, formatDate, GEM_SCORE, scoreColor, SOURCE_LABELS, STATUS_LABELS } from '../api.js'
 import { useToast } from '../App.jsx'
 import Chargement from './Chargement.jsx'
 
@@ -104,7 +104,7 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
 
       <div className="cards-row">
         <div className="stat"><div className="value">{p.total_offers}</div><div className="label">Offres suivies</div></div>
-        <div className="stat"><div className="value" style={{ color: '#0969da' }}>{p.new_count}</div><div className="label">Nouvelles (24 h)</div></div>
+        <div className="stat"><div className="value" style={{ color: '#0969da' }}>{p.new_count}</div><div className="label">Nouvelles (depuis hier)</div></div>
         <div className="stat" title="Statut « Nouvelle » — indépendant du temps, ne disparaît jamais tout seul">
           <div className="value" style={{ color: '#0969da' }}>{counts.nouvelle || 0}</div>
           <div className="label">Jamais ouvertes</div>
@@ -169,6 +169,19 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
       {p.interviews?.length > 0 && (
         <div className="card" style={{ borderColor: '#aceebb' }}>
           <h2 style={{ color: '#1a7f37' }}>🗣️ Prochains entretiens ({p.interviews.length})</h2>
+          <button
+            className="secondary" style={{ float: 'right', marginTop: -34 }}
+            title="Télécharge un fichier .ics (entretiens et actions datées) à ouvrir dans ton agenda : Google, Outlook, téléphone"
+            onClick={() => {
+              if (DEMO) {
+                showToast("Export agenda disponible uniquement dans l'application locale (démo en ligne).", true)
+                return
+              }
+              downloadFile('/api/exports/agenda.ics')
+            }}
+          >
+            📅 Mettre dans mon agenda
+          </button>
           <table className="simple">
             <tbody>
               {p.interviews.map((e, i) => (
@@ -292,7 +305,7 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
             <tbody>{p.new_offers.map((o) => <OfferLine key={o.id} offer={o} />)}</tbody>
           </table>
         ) : (
-          <p className="hint">Aucune nouvelle offre sur les dernières 24 h. Lance un scan ou attends le scan quotidien.</p>
+          <p className="hint">Aucune nouvelle offre depuis hier. Lance un scan ou attends le scan quotidien.</p>
         )}
       </div>
 

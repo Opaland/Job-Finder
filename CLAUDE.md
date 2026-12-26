@@ -56,14 +56,17 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   coûteuses sur n offres générées (alerte au-delà d'une seconde).
   `python scripts/mutation.py [modules]` — test de mutation : injecte des fautes
   plausibles et vérifie que la suite les attrape. Repères actuels (Sprint 61, complétés
-  le 07/12) : scoring 97 % (95/98 — 3 mutants équivalents vérifiés à la main : avec
-  `scoring_weights` tous à 0, le barème s'annule quel que soit son dénominateur de
-  repli ; `_BASE_MAX[key]` ne vaut jamais 0 pour les six critères réels, son repli ne
-  s'exécute jamais ; `min(100.0, …)` n'est jamais atteint, chaque critère étant déjà
-  plafonné à son propre maximum — la somme des parts repondérées vaut 100 par
-  construction), textutils 94 % (16/17 — 1 mutant équivalent vérifié à la main :
-  `titles_similar` avec un seul intitulé vide retombe sur `False` de toute façon via
-  `difflib.SequenceMatcher`, dont le ratio avec une chaîne vide est toujours 0),
+  le 07/12) : scoring 97 % (95/98 — 3 mutants équivalents vérifiés à la main : ligne 185
+  `sum(weights.values()) or 1` muté en `or 2` — avec `scoring_weights` tous à 0, le
+  barème s'annule quel que soit son dénominateur de repli ; ligne 192 `if _BASE_MAX[key]
+  else 0` muté en `else 1` — `_BASE_MAX[key]` ne vaut jamais 0 pour les six critères
+  réels, son repli ne s'exécute jamais ; ligne 267 `min(100.0, …)` muté en
+  `min(101.0, …)` — jamais atteint, chaque critère étant déjà plafonné à son propre
+  maximum, la somme des parts repondérées valant 100 par construction), textutils 94 %
+  (16/17 — 1 mutant équivalent vérifié à la main : ligne 93 `titles_similar`, le `or`
+  de `not ca or not cb` muté en `and` — avec un seul intitulé vide, retombe sur `False`
+  de toute façon via `difflib.SequenceMatcher`, dont le ratio avec une chaîne vide est
+  toujours 0),
   diagnostic 100 %, verrou 100 %, scan 96 % (80/83 — 3 mutants équivalents vérifiés à
   la main, dont un confirmé par test manuel : SQLAlchemy réabsorbe un `None` explicite
   dans le défaut `""` de la colonne, ce qui rend `raw.description or ""` indifférent à
@@ -76,12 +79,17 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   test_justificatif.py), marche 91 % (91/100 — 9 mutants équivalents vérifiés à la
   main : limites de plausibilité salariale qui retombent de toute façon hors bornes
   dans les deux cas, `title`/`description` jamais `None` en pratique, `or 0` déjà
-  garanti ailleurs), sauvegarde 90 % (47/52, ajouté le 26/12 avec la sauvegarde
-  automatique — 5 mutants équivalents vérifiés à la main : `delete=False` et quatre
-  `unlink(missing_ok=True)` sur des fichiers qui existent toujours à cet endroit, ou
-  dont l'erreur est de toute façon absorbée par le `except OSError` voisin). Un survivant = une ligne cassable sans que rien ne le signale —
-  les neuf modules du projet sont désormais mesurés, chaque survivant restant
-  documenté comme équivalent (preuve à la main, pas une excuse).
+  garanti ailleurs), sauvegarde 90 % (47/52 — 5 équivalents ; mesuré depuis l'audit complet du 12/12, qui y a
+  corrigé 2 vrais trous : la purge des copies de sécurité ne vérifiait pas que les
+  copies gardées sont les plus RÉCENTES, et l'assertion de test comparait leur nombre
+  à la constante du code testé ; module étendu le 26/12 avec la sauvegarde
+  automatique — mutants équivalents vérifiés à la main : `delete=False`→`True` sur le
+  fichier temporaire de `creer_sauvegarde` et des `unlink(missing_ok=True)`→`False`
+  sur des fichiers qui existent toujours à cet endroit, ou dont l'erreur est de toute
+  façon absorbée par le `except OSError` voisin). Un survivant =
+  une ligne cassable sans que rien ne le signale — les neuf modules du projet sont
+  désormais mesurés, chaque survivant restant documenté comme équivalent (preuve à
+  la main, pas une excuse).
 - Skills projet : `/verif` (vérification + correction jusqu'au vert), `/revue` (agent
   `revue-jobfinder` + revue IA, applique les correctifs), `/smoke` (test navigateur réel).
 - **Panel de relecteurs** (`.claude/agents/`), à lancer en parallèle pour un audit large —

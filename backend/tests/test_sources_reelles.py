@@ -26,6 +26,7 @@ from sqlalchemy.orm import sessionmaker
 from app.connectors import ALL_CONNECTORS
 from app.connectors.apec import ApecConnector
 from app.connectors.base import client_http
+from app.connectors.freework import FreeWorkConnector
 from app.connectors.hellowork import HelloWorkConnector
 from app.database import Base
 from app.models import Offer, Profile, local_now
@@ -64,6 +65,11 @@ def apec():
 @pytest.fixture(scope="module")
 def hellowork():
     return _offres(HelloWorkConnector().fetch(PROFIL), "HelloWork")
+
+
+@pytest.fixture(scope="module")
+def freework():
+    return _offres(FreeWorkConnector().fetch(PROFIL), "Free-Work")
 
 
 @pytest.fixture()
@@ -360,6 +366,36 @@ def test_l_enrichissement_d_une_page_hellowork_remet_l_avis_ia_a_zero(db, hellow
     assert donnees["ai_score"] is None
     assert donnees["ai_reason"] == ""
     assert donnees["final_score"] == donnees["score"]
+
+
+# --- Free-Work ---------------------------------------------------------------
+
+def test_freework_remplit_tous_les_champs_essentiels(freework):
+    _verifier_remplissage(freework, "Free-Work")
+
+
+def test_freework_livre_des_descriptions_completes(freework):
+    """La raison d'être de cette source : là où HelloWork donne 20 caractères
+    et l'APEC 283, l'API Free-Work porte l'annonce entière."""
+    longues = sum(1 for o in freework if len(o.description) > 400)
+    assert longues / len(freework) >= 0.8, f"{longues}/{len(freework)} descriptions de plus de 400 caractères"
+    assert not any("<p>" in o.description for o in freework)
+
+
+def test_freework_ne_garde_que_des_offres_francaises_datees_et_contractualisees(freework):
+    assert all(o.published_at and o.published_at <= local_now() + timedelta(hours=1) for o in freework)
+    avec_contrat = sum(1 for o in freework if o.contract_type)
+    assert avec_contrat / len(freework) >= PART_REMPLIE_MINIMALE
+
+
+def test_le_lien_d_une_offre_freework_ouvre_vraiment_la_page(freework):
+    with client_http(timeout=20) as client:
+        try:
+            reponse = client.get(freework[0].url)
+        except Exception as exc:  # noqa: BLE001
+            pytest.skip(f"Free-Work injoignable : {exc}")
+    assert reponse.status_code == 200, f"{freework[0].url} → HTTP {reponse.status_code}"
+
 
 
 # --- Les sources à clé -------------------------------------------------------

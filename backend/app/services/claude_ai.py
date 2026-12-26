@@ -20,6 +20,16 @@ import subprocess
 from ..config import settings
 
 
+# Borne du CV dans les prompts. Elle valait 6 000, 5 000 ou 4 000 caractères
+# selon le prompt, pour un CV qui en fait 6 519 : à 6 000 disparaissaient la
+# gouvernance (TMMi, TCoE), les normes santé (ISO 13485, IEC 62304), les
+# langues et le blog — précisément ce qui distingue ce profil ; à 4 000
+# (simulation d'entretien), deux employeurs, l'ISTQB et la formation. Le CV
+# passe désormais ENTIER (≈ 130 tokens de plus par avis IA au scan) ; la borne
+# ne protège plus que d'un fichier anormalement long importé par erreur.
+CV_MAX = 12000
+
+
 def cli_available() -> bool:
     if settings.ai_mode.lower() == "off":
         return False
@@ -72,7 +82,7 @@ def ai_score_offer(offer: dict, cv_text: str) -> tuple[float, str] | None:
     prompt = f"""Tu es un expert du recrutement QA/test logiciel. Évalue l'adéquation entre ce CV et cette offre d'emploi.
 
 CV (résumé) :
-{cv_text[:6000]}
+{cv_text[:CV_MAX]}
 
 OFFRE :
 Titre : {offer.get('title', '')}
@@ -120,7 +130,7 @@ def ai_email(offer: dict, cv_text: str, kind: str) -> dict | None:
 
 Son CV (résumé) :
 ---
-{cv_text[:5000]}
+{cv_text[:CV_MAX]}
 ---
 
 L'offre visée :
@@ -150,7 +160,7 @@ entretien d'embauche pour cette offre.
 
 Son CV (résumé) :
 ---
-{cv_text[:6000]}
+{cv_text[:CV_MAX]}
 ---
 
 L'offre :
@@ -181,7 +191,7 @@ Compare ce CV à cette offre et produis une analyse d'écart actionnable.
 
 CV (résumé) :
 ---
-{cv_text[:6000]}
+{cv_text[:CV_MAX]}
 ---
 
 Offre :
@@ -224,7 +234,7 @@ Voici sa lettre de motivation type :
 
 Voici son CV (résumé) :
 ---
-{cv_text[:6000]}
+{cv_text[:CV_MAX]}
 ---
 
 Voici l'offre visée :
@@ -261,7 +271,7 @@ def ai_interview_question(offer: dict, cv_text: str, echange: list[dict] | None 
 concrètes, en français.
 
 CV (résumé) :
-{cv_text[:4000]}
+{cv_text[:CV_MAX]}
 
 OFFRE :
 Titre : {offer.get('title', '')}
@@ -295,7 +305,7 @@ def ai_reformulation_ats(offer: dict, cv_text: str) -> str | None:
 son CV à une offre précise, SANS jamais inventer d'expérience ni gonfler un niveau.
 
 CV actuel :
-{cv_text[:6000]}
+{cv_text[:CV_MAX]}
 
 OFFRE VISÉE :
 Titre : {offer.get('title', '')}

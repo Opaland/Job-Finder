@@ -10,6 +10,7 @@ const KEY_HELP = {
   wttj: 'Sans clé. En cas d’erreur 4xx, mettre à jour WTTJ_ALGOLIA_API_KEY dans .env (README §3.4)',
   apec: 'Sans clé (service non officiel du site apec.fr) — peut casser si le site change',
   hellowork: 'Sans clé (lecture du site) — peut casser si le site change',
+  freework: 'Sans clé (API publique de free-work.com) — ESN, missions et CDI de l’IT, descriptions complètes',
 }
 
 // Date locale au format AAAA-MM-JJ. toISOString() donnerait l'UTC : entre

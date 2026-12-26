@@ -20,6 +20,7 @@ from ..connectors.base import resume_erreur
 from ..models import STATUTS_CLOS, Offer, Profile, ScanRun, local_now
 from .claude_ai import ai_score_offer, cli_available
 from .diagnostic import CHAMPS_ATTENDUS, champs_vides_sur_toutes_les_offres
+from .enrich import LONGUEUR_MINIMALE, fetch_full_description
 from .scoring import combined_score, score_offer
 from .textutils import fingerprint, normalize, titles_similar
 from .verrou import verrou_scan
@@ -38,6 +39,13 @@ _current_scan: dict = {"running": False, "scan_id": None}
 # soit ce réglage ; les offres non affinées restent candidates au prochain scan
 # (ai_score reste None).
 AI_BUDGET_SECONDES = 20 * 60
+
+
+# Politesse envers un site qu'on lit sans y être invité : une page par seconde.
+ENRICHISSEMENT_PAUSE_SECONDES = 1.0
+# Trois pages refusées d'affilée = le site nous bloque (anti-robot), pas trois
+# annonces illisibles : on s'arrête là, et ces offres seront retentées.
+ENRICHISSEMENT_ECHECS_MAX = 3
 
 
 def scan_status() -> dict:
@@ -96,6 +104,89 @@ def enrichir_description(offer: Offer, raw, profile_dict: dict) -> bool:
     offer.ai_reason = ""
     rescore_offer(offer, profile_dict)
     return True
+
+
+def enrichir_offres_courtes(
+    db: Session,
+    profile_dict: dict,
+    *,
+    sources: set[str],
+    recuperer=None,
+    pause: float | None = None,
+) -> dict:
+    """Va lire la page des meilleures offres qui n'ont qu'un extrait, et re-score.
+
+    Mesuré le 12/12/2026 : 93,6 % des offres HelloWork arrivent avec une
+    description de 15 à 33 caractères — zéro matière pour le critère
+    Compétences, pour l'avis IA, pour la lettre. Jusqu'ici la description
+    complète n'arrivait que si l'utilisateur cliquait « Enrichir » offre par
+    offre ; le scan le fait maintenant lui-même, pour les offres qui en valent
+    la peine.
+
+    Garde-fous :
+    - seulement les sources qui déclarent `description_sur_la_page` ;
+    - seulement les offres non closes, encore en ligne, au-dessus de
+      `enrich_min_score`, les mieux notées d'abord, `enrich_max_per_scan` au plus ;
+    - UNE tentative automatique par offre (`enrichment_tried_at`) : une page
+      illisible n'est pas relue chaque matin. Le bouton « Enrichir » reste là ;
+    - trois échecs d'affilée arrêtent tout — c'est un blocage, pas trois pages
+      illisibles — et ces trois offres ne sont PAS marquées comme tentées.
+
+    Ne change jamais un statut. `recuperer` est le point d'entrée réseau : les
+    tests de l'orchestration en fournissent un autre, comme ils fournissent un
+    connecteur factice.
+    """
+    # Défauts lus à l'appel, pas à la définition (ils restent remplaçables).
+    recuperer = recuperer or fetch_full_description
+    pause = ENRICHISSEMENT_PAUSE_SECONDES if pause is None else pause
+    bilan = {"tentees": 0, "enrichies": 0, "interrompu": False}
+    if not sources or settings.enrich_max_per_scan <= 0:
+        return bilan
+    from sqlalchemy import func
+
+    candidates = (
+        db.query(Offer)
+        .filter(
+            Offer.source.in_(sources),
+            Offer.enrichment_tried_at.is_(None),
+            Offer.still_online.is_(True),
+            Offer.status.notin_(STATUTS_CLOS),
+            Offer.score >= settings.enrich_min_score,
+            func.length(Offer.description) < LONGUEUR_MINIMALE,
+            Offer.url != "",
+        )
+        .order_by(Offer.score.desc(), Offer.id)
+        .limit(settings.enrich_max_per_scan)
+        .all()
+    )
+    echecs_d_affilee: list[Offer] = []
+    for rang, offer in enumerate(candidates):
+        if rang and pause:
+            time.sleep(pause)
+        texte = recuperer(offer.url)
+        offer.enrichment_tried_at = local_now()
+        bilan["tentees"] += 1
+        if texte and len(texte) > len(offer.description or ""):
+            offer.description = texte
+            offer.ai_score = None      # l'avis IA éventuel portait sur l'extrait
+            offer.ai_reason = ""
+            rescore_offer(offer, profile_dict)
+            bilan["enrichies"] += 1
+            echecs_d_affilee = []
+            continue
+        echecs_d_affilee.append(offer)
+        if len(echecs_d_affilee) >= ENRICHISSEMENT_ECHECS_MAX:
+            for bloquee in echecs_d_affilee:
+                bloquee.enrichment_tried_at = None
+            bilan["tentees"] -= len(echecs_d_affilee)
+            bilan["interrompu"] = True
+            logger.warning(
+                "Enrichissement interrompu : %d pages refusées d'affilée (blocage probable).",
+                ENRICHISSEMENT_ECHECS_MAX,
+            )
+            break
+    db.commit()
+    return bilan
 
 
 def index_offres_connues(db: Session):
@@ -302,6 +393,16 @@ def _executer_scan(db: Session, trigger: str) -> ScanRun:
             ).update({"still_online": False}, synchronize_session=False)
             db.commit()
 
+        # Descriptions complètes des meilleures offres arrivées en extrait —
+        # AVANT l'affinage IA, pour que l'avis porte sur l'annonce entière.
+        enrichissement = enrichir_offres_courtes(
+            db, profile_dict,
+            sources={
+                c.name for c in ALL_CONNECTORS
+                if getattr(c, "description_sur_la_page", False) and enabled.get(c.name, True)
+            },
+        )
+
         # Affinage IA (session locale Claude Code) des meilleures offres sans avis.
         # Pas de filtre sur la date de collecte : une offre enrichie (avis IA remis
         # à zéro) redevient candidate au prochain scan ; le volume reste borné par
@@ -345,7 +446,9 @@ def _executer_scan(db: Session, trigger: str) -> ScanRun:
         run.error_count = sum(len(s.get("errors", [])) for s in stats.values())
         if ai_refined:
             stats["_ia"] = {"label": "Affinage IA (Claude local)", "refined": ai_refined}
-            run.source_stats = stats
+        if enrichissement["tentees"] or enrichissement["interrompu"]:
+            stats["_enrichissement"] = {"label": "Descriptions complétées", **enrichissement}
+        run.source_stats = stats
         db.commit()
 
         from .journal import log_event

@@ -77,3 +77,18 @@ def client(db):
     fastapi_app.dependency_overrides[get_db] = override
     yield TestClient(fastapi_app)
     fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def verrou_reel_hors_de_portee(tmp_path, monkeypatch):
+    """Aucun test ne doit prendre le VRAI verrou de scan (`data/scan.lock`).
+
+    Constaté le 27/12/2026 : deux suites lancées en même temps dans le même
+    dossier se volaient le verrou — 13 tests rouges au hasard, sans rapport
+    avec le code. Pire sur le poste de Cédric : lancer les tests pendant le
+    scan quotidien les faisait échouer, et un test tenant le verrou aurait pu
+    faire refuser le scan du matin. Chaque test a désormais son propre fichier.
+    """
+    import app.services.verrou as verrou
+
+    monkeypatch.setattr(verrou, "VERROU_SCAN", tmp_path / "scan.lock")

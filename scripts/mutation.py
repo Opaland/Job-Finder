@@ -71,6 +71,8 @@ CIBLES = {
         # test_sources_router.py : c'est lui qui exerce sources_en_panne() (issue #76).
         ["tests/test_diagnostic.py", "tests/test_scan_dedupe.py", "tests/test_sources_router.py"],
     ),
+    # Ajouté après l'audit complet du 12/12 : jamais mesuré jusque-là alors
+    # que c'est le code qui protège de la perte de données en cas de panne.
     "sauvegarde": (
         "app/services/sauvegarde.py",
         ["tests/test_sauvegarde_auto.py", "tests/test_restore.py"],

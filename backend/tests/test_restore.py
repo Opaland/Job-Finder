@@ -93,51 +93,124 @@ def test_base_aux_bons_noms_de_tables_mais_au_mauvais_format_refusee(env, tmp_pa
     assert env["path"].read_bytes() == avant, "la base courante doit rester intacte"
 
 
-def test_les_copies_de_securite_ne_s_accumulent_pas(env, tmp_path):
-    """Chaque copie contient CV, lettres et notes : on n'en garde que quelques-unes."""
+def test_les_copies_de_securite_ne_s_accumulent_pas(env, tmp_path, monkeypatch):
+    """Chaque copie contient CV, lettres et notes : on n'en garde que quelques-unes.
+
+    Nombre attendu écrit en dur (3), pas déduit de COPIES_DE_SECURITE_GARDEES :
+    une assertion qui se compare à la même constante que celle qu'elle vérifie
+    passerait même si cette constante changeait (relevé par mutation testing).
+    Horodatage avancé à la main : le nom de la copie n'a qu'une précision de la
+    seconde, deux restaurations dans la même seconde réelle écraseraient le
+    même fichier plutôt que d'en créer un nouveau (faux négatif du test)."""
+    import app.services.sauvegarde as sauvegarde_module
+    from datetime import timedelta
+
     from app.services.sauvegarde import COPIES_DE_SECURITE_GARDEES
+
+    assert COPIES_DE_SECURITE_GARDEES == 3
 
     sauvegarde = tmp_path / "sauvegarde.db"
     _make_backup(sauvegarde, offers=1)
+    base = sauvegarde_module.local_now()
     for numero in range(COPIES_DE_SECURITE_GARDEES + 3):
+        instant = base + timedelta(seconds=numero)
+        monkeypatch.setattr(sauvegarde_module, "local_now", lambda instant=instant: instant)
         reponse = env["client"].post("/api/restore",
                                      files={"file": (f"s{numero}.db", sauvegarde.read_bytes())})
         assert reponse.status_code == 200, reponse.text
 
     copies = list(env["path"].parent.glob("avant_restauration_*.db"))
-    assert len(copies) <= COPIES_DE_SECURITE_GARDEES, [c.name for c in copies]
+    assert len(copies) == 3, [c.name for c in copies]
+
+
+def test_les_copies_gardees_sont_les_plus_recentes(env, tmp_path, monkeypatch):
+    """La purge doit garder les copies les PLUS RÉCENTES, pas les plus vieilles.
+
+    Un mauvais sens de tri garderait le même NOMBRE de copies (le test ci-dessus
+    ne le verrait pas) mais les mauvaises : les plus anciennes, potentiellement
+    périmées depuis des mois, au lieu des plus utiles en cas de pépin — relevé
+    par mutation testing (reverse=True muté en reverse=False, survivant)."""
+    import app.services.sauvegarde as sauvegarde_module
+    from datetime import timedelta
+
+    from app.services.sauvegarde import COPIES_DE_SECURITE_GARDEES
+
+    sauvegarde = tmp_path / "sauvegarde.db"
+    _make_backup(sauvegarde, offers=1)
+
+    base = sauvegarde_module.local_now()
+    horodatages = []
+    for i in range(COPIES_DE_SECURITE_GARDEES + 2):
+        instant = base + timedelta(seconds=i)
+        monkeypatch.setattr(sauvegarde_module, "local_now", lambda instant=instant: instant)
+        horodatages.append(instant)
+        reponse = env["client"].post("/api/restore",
+                                     files={"file": (f"s{i}.db", sauvegarde.read_bytes())})
+        assert reponse.status_code == 200, reponse.text
+
+    attendues = {
+        f"avant_restauration_{t.strftime('%Y-%m-%d_%H%M%S_%f')}.db"
+        for t in horodatages[-COPIES_DE_SECURITE_GARDEES:]
+    }
+    restantes = {c.name for c in env["path"].parent.glob("avant_restauration_*.db")}
+    assert restantes == attendues, (restantes, attendues)
+
+
+def test_deux_restaurations_rapprochees_ne_s_ecrasent_pas(env, tmp_path):
+    """Horloge réelle, sans mocker local_now() : deux restaurations qui tombent
+    dans la même seconde ne doivent pas produire le même nom de fichier — sinon
+    la seconde écrase silencieusement la copie de sécurité de la première."""
+    sauvegarde = tmp_path / "sauvegarde.db"
+    _make_backup(sauvegarde, offers=1)
+
+    for numero in range(2):
+        reponse = env["client"].post("/api/restore",
+                                     files={"file": (f"s{numero}.db", sauvegarde.read_bytes())})
+        assert reponse.status_code == 200, reponse.text
+
+    copies = list(env["path"].parent.glob("avant_restauration_*.db"))
+    # Une seule assertion suffit : un dossier ne peut pas contenir deux fichiers
+    # de même nom, donc `len(copies) == 2` prouve déjà que les deux noms sont
+    # distincts — une assertion `len({c.name for c in copies}) == 2` séparée
+    # serait tautologique (toujours vraie dès que celle-ci l'est), ce qu'une
+    # revue de ce même passage a confirmé par mutation (retrait de la
+    # microseconde : la collision fait échouer CETTE assertion, jamais une
+    # seconde sur les noms).
+    assert len(copies) == 2, [c.name for c in copies]
 
 
 def test_restauration_refusee_pendant_un_scan_en_cours(env, tmp_path, monkeypatch):
     """Seul garde-fou contre l'écrasement de la base pendant qu'un scan y écrit.
 
-    Vérifié par mutation lors de l'audit : neutraliser cette condition laissait
-    passer la restauration (200) sans qu'aucun des autres tests de ce fichier
-    ne le remarque.
+    Le scan qui écrit peut tourner dans un AUTRE processus (tâche planifiée) :
+    on tient réellement le verrou de fichier inter-processus (`verrou_scan`),
+    pas un état mémoire du seul processus web (qui ne verrait jamais ce cas),
+    pour reproduire fidèlement la panne visée. Verrou isolé dans tmp_path, pas
+    dans data/. Vérifié par mutation lors de l'audit : neutraliser cette
+    condition laissait passer la restauration (200) sans qu'aucun des autres
+    tests de ce fichier ne le remarque.
     """
-    monkeypatch.setattr("app.routers.stats.scan_status", lambda: {"running": True})
+    import functools
+
+    from app.services.verrou import _essayer_de_verrouiller, verrou_scan as reel_verrou_scan
+
+    chemin_verrou = tmp_path / "scan.lock"
+    monkeypatch.setattr(
+        "app.routers.stats.verrou_scan", functools.partial(reel_verrou_scan, chemin_verrou)
+    )
+
     sauvegarde = tmp_path / "sauvegarde.db"
     _make_backup(sauvegarde, offers=1)
-
     avant = env["path"].read_bytes()
-    reponse = env["client"].post("/api/restore",
-                                 files={"file": ("sauvegarde.db", sauvegarde.read_bytes())})
+
+    fichier = open(chemin_verrou, "a+b")
+    try:
+        assert _essayer_de_verrouiller(fichier.fileno()), "le verrou devrait être libre au départ"
+        reponse = env["client"].post("/api/restore",
+                                     files={"file": ("sauvegarde.db", sauvegarde.read_bytes())})
+    finally:
+        fichier.close()
 
     assert reponse.status_code == 409
     assert "scan" in reponse.json()["detail"].lower()
     assert env["path"].read_bytes() == avant, "la base courante ne doit pas être touchée"
-
-
-def test_seules_les_trois_copies_de_securite_les_plus_recentes_sont_gardees(env, tmp_path):
-    """Les copies de sécurité contiennent CV et lettres : pas d'accumulation sans fin."""
-    anciennes = [f"avant_restauration_2020-01-0{j}_120000.db" for j in range(1, 6)]
-    for nom in anciennes:
-        (env["path"].parent / nom).write_bytes(b"ancienne copie")
-    backup = tmp_path / "sauvegarde.db"
-    _make_backup(backup)
-    with backup.open("rb") as f:
-        resp = env["client"].post("/api/restore", files={"file": ("sauvegarde.db", f, "application/octet-stream")})
-    assert resp.status_code == 200
-    restantes = sorted(f.name for f in env["path"].parent.glob("avant_restauration_*.db"))
-    # La copie du jour + les deux plus récentes des anciennes.
-    assert restantes == [anciennes[3], anciennes[4], resp.json()["safety_copy"]]

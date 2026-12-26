@@ -63,6 +63,15 @@ class Settings(BaseSettings):
     # de bon niveau, où l'avis IA a le plus de valeur ajoutée.
     ai_min_rule_score: int = 55
 
+    # --- Descriptions complètes ---
+    # HelloWork ne donne qu'une carte de 20 caractères : le scan ouvre la page
+    # des meilleures offres pour en lire l'annonce entière. Borné, parce que
+    # chaque page est une requête de plus vers un site qui limite les robots.
+    enrich_max_per_scan: int = 15
+    # En dessous, l'offre est hors sujet (plafonds « hors QA » à 20 et
+    # « junior » à 30 du scoring) : inutile d'aller lire sa page.
+    enrich_min_score: int = 35
+
     # --- Scan quotidien ---
     scan_hour: str = "07:30"  # heure locale Europe/Paris
     timezone: str = "Europe/Paris"
