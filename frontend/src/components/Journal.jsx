@@ -16,6 +16,7 @@ const KIND_META = {
   restauration: ['💾', 'Restauration'],
   rappel: ['🔔', 'Rappel'],
   sauvegarde: ['🗄️', 'Sauvegarde'],
+  piste: ['🤝', 'Piste'],
 }
 
 const PAGE = 100

@@ -114,3 +114,42 @@ def test_aucune_ligne_du_fichier_ne_depasse_75_octets(db):
            interviews=[{"date": "2026-12-29T14:00:00", "notes": "à préparer : " + "démonstration, " * 30}])
     ics = agenda_ics(db, MAINTENANT)
     assert all(len(l.encode("utf-8")) <= 75 for l in ics.split("\r\n"))
+
+
+# --- Pistes : la prochaine action datée d'une piste part aussi dans l'agenda ---
+
+def _piste(db, **champs):
+    from app.models import Piste
+
+    base = dict(organisation="Éditeur Exemple SAS", statut="echange")
+    base.update(champs)
+    piste = Piste(**base)
+    db.add(piste)
+    db.commit()
+    return piste
+
+
+def test_action_datee_d_une_piste_devient_un_evenement_piste(db):
+    piste = _piste(db, personne_nom="Camille Exemple",
+                   next_action_date=datetime(2026, 12, 29, 0, 0), next_action_note="Proposer un café")
+    avec_heure = _piste(db, organisation="Cabinet Exemple",
+                        next_action_date=datetime(2026, 12, 30, 9, 15))
+    # Lignes dépliées (RFC 5545 : « CRLF + espace » = suite de la ligne précédente).
+    journee, horaire = _evenements(agenda_ics(db, MAINTENANT).replace("\r\n ", ""))
+    assert "SUMMARY:Piste : Proposer un café — Camille Exemple (Éditeur Exemple SAS)\r\n" in journee
+    assert "DTSTART;VALUE=DATE:20261229\r\n" in journee
+    assert "DTEND;VALUE=DATE:20261230\r\n" in journee
+    assert f"UID:piste-{piste.id}-action@jobfinder.local" in journee
+    # Sans note : libellé par défaut ; avec une heure : événement d'une heure.
+    assert "SUMMARY:Piste : Action à faire — Cabinet Exemple\r\n" in horaire
+    assert "DTSTART:20261230T091500\r\n" in horaire
+    assert f"UID:piste-{avec_heure.id}-action@jobfinder.local" in horaire
+
+
+def test_piste_close_passee_ou_sans_action_n_est_pas_exportee(db):
+    _piste(db, organisation="Close", statut="clos", next_action_date=datetime(2026, 12, 29))
+    _piste(db, organisation="Passée", next_action_date=datetime(2026, 12, 26, 23, 59))
+    _piste(db, organisation="Sans action")
+    _piste(db, organisation="Aujourd'hui", next_action_date=datetime(2026, 12, 27, 0, 0))
+    (evenement,) = _evenements(agenda_ics(db, MAINTENANT))
+    assert "Aujourd'hui" in evenement

@@ -1333,5 +1333,179 @@
    "seen_count": 244,
    "error_count": 1
   }
+ ],
+ "pistes": [
+  {
+   "id": 1,
+   "organisation": "Éditeur Exemple SAS",
+   "type_organisation": "editeur",
+   "personne_nom": "Camille Exemple",
+   "personne_role": "Directrice qualité",
+   "personne_lien": "https://exemple.fr/profil/camille-exemple",
+   "personne_email": "camille@exemple.fr",
+   "personne_telephone": "",
+   "origine": "Ancienne collègue",
+   "canal": "linkedin",
+   "statut": "contacte",
+   "interaction_il_y_a": 12,
+   "action_il_y_a": null,
+   "next_action_note": null,
+   "notes": "Piste fictive de démonstration. Elle monte une équipe QA et cherche quelqu'un pour la structurer.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 14,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 12,
+     "interaction": "message",
+     "texte": "Message LinkedIn"
+    },
+    {
+     "il_y_a": 12,
+     "statut": "contacte"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "organisation": "Cabinet Fictif Recrutement",
+   "type_organisation": "cabinet",
+   "personne_nom": "Sam Démo",
+   "personne_role": "Consultant IT",
+   "personne_lien": "",
+   "personne_email": "sam@exemple.fr",
+   "personne_telephone": "",
+   "origine": "Approche directe",
+   "canal": "telephone",
+   "statut": "echange",
+   "interaction_il_y_a": 80,
+   "action_il_y_a": null,
+   "next_action_note": null,
+   "notes": "Piste fictive. Premier échange cordial, pas de mission ouverte à l'époque.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 85,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 80,
+     "interaction": "echange",
+     "texte": "Appel de 20 minutes"
+    },
+    {
+     "il_y_a": 80,
+     "statut": "echange"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "organisation": "Client Final Exemple",
+   "type_organisation": "client_final",
+   "personne_nom": "Alex Modèle",
+   "personne_role": "DSI adjoint",
+   "personne_lien": "",
+   "personne_email": "",
+   "personne_telephone": "",
+   "origine": "Meetup",
+   "canal": "rencontre",
+   "statut": "besoin_identifie",
+   "interaction_il_y_a": 4,
+   "action_il_y_a": 0,
+   "next_action_note": "Envoyer le CV adapté",
+   "notes": "Piste fictive. Un poste de responsable des tests devrait s'ouvrir au prochain trimestre.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 20,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 4,
+     "interaction": "echange",
+     "texte": "Discussion après le meetup"
+    },
+    {
+     "il_y_a": 4,
+     "statut": "besoin_identifie"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "organisation": "Pure Player Test Exemple",
+   "type_organisation": "pure_player_test",
+   "personne_nom": "",
+   "personne_role": "",
+   "personne_lien": "",
+   "personne_email": "",
+   "personne_telephone": "",
+   "origine": "Candidature spontanée",
+   "canal": "",
+   "statut": "a_contacter",
+   "interaction_il_y_a": null,
+   "action_il_y_a": -3,
+   "next_action_note": "Trouver le bon interlocuteur",
+   "notes": "Piste fictive.",
+   "offres_liees": [],
+   "historique": [
+    {
+     "il_y_a": 2,
+     "statut": "a_contacter"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "organisation": "ESN Démo Conseil",
+   "type_organisation": "esn",
+   "personne_nom": "Dominique Exemple",
+   "personne_role": "Practice manager test",
+   "personne_lien": "",
+   "personne_email": "dominique@exemple.fr",
+   "personne_telephone": "",
+   "origine": "Cooptation",
+   "canal": "email",
+   "statut": "en_process",
+   "interaction_il_y_a": 2,
+   "action_il_y_a": -4,
+   "next_action_note": "Entretien avec le client",
+   "notes": "Piste fictive. Cooptation par un ancien collègue.",
+   "offres_liees": [
+    5
+   ],
+   "historique": [
+    {
+     "il_y_a": 30,
+     "statut": "a_contacter"
+    },
+    {
+     "il_y_a": 25,
+     "interaction": "message",
+     "texte": ""
+    },
+    {
+     "il_y_a": 25,
+     "statut": "contacte"
+    },
+    {
+     "il_y_a": 9,
+     "interaction": "echange",
+     "texte": "Premier entretien"
+    },
+    {
+     "il_y_a": 9,
+     "statut": "en_process"
+    },
+    {
+     "il_y_a": 2,
+     "interaction": "echange",
+     "texte": "Point d'étape"
+    }
+   ]
+  }
  ]
 }

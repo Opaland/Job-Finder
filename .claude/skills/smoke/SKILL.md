@@ -1,6 +1,6 @@
 ---
 name: smoke
-description: Smoke test de l'interface Job Finder dans un vrai navigateur — build, démarrage du backend, parcours des 7 onglets via Playwright (scripts/smoke_ui.mjs), rapport des erreurs JS.
+description: Smoke test de l'interface Job Finder dans un vrai navigateur — build, démarrage du backend, parcours des 9 onglets via Playwright (scripts/smoke_ui.mjs), rapport des erreurs JS.
 ---
 
 Vérifie que l'application réelle fonctionne de bout en bout.

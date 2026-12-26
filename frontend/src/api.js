@@ -72,6 +72,17 @@ export const api = {
   addContact: (body) => request('/api/contacts', { method: 'POST', body: JSON.stringify(body) }),
   deleteContact: (id) => request(`/api/contacts/${id}`, { method: 'DELETE' }),
 
+  pistes: () => request('/api/pistes'),
+  pistesATraiter: () => request('/api/pistes/a-traiter'),
+  addPiste: (body) => request('/api/pistes', { method: 'POST', body: JSON.stringify(body) }),
+  updatePiste: (id, body) =>
+    request(`/api/pistes/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deletePiste: (id) => request(`/api/pistes/${id}`, { method: 'DELETE' }),
+  // type : clé de PISTE_INTERACTIONS ; statut (optionnel) : changement décidé par le même clic.
+  pisteInteraction: (id, body) =>
+    request(`/api/pistes/${id}/interaction`, { method: 'POST', body: JSON.stringify(body) }),
+  pistesCsvUrl: () => '/api/exports/pistes.csv',
+
   profile: () => request('/api/profile'),
   updateProfile: (body) => request('/api/profile', { method: 'PUT', body: JSON.stringify(body) }),
   uploadCv: (file) => {
@@ -179,6 +190,53 @@ export const STATUS_COLORS = {
   fermee: '#6e7781',
 }
 
+// --- Pistes (marché caché) — miroirs de models.py, égalité vérifiée par
+// backend/tests/test_pistes.py. L'ordre des clés est l'ordre d'affichage.
+export const PISTE_STATUT_LABELS = {
+  a_contacter: 'À contacter',
+  contacte: 'Contacté',
+  echange: 'Échange eu',
+  besoin_identifie: 'Besoin identifié',
+  en_process: 'En process',
+  dormant: 'Dormant',
+  clos: 'Clos',
+}
+
+// Mêmes teintes que STATUS_COLORS (contraste AA déjà vérifié sur fond clair et sombre).
+export const PISTE_STATUT_COLORS = {
+  a_contacter: '#0969da',
+  contacte: '#9a6700',
+  echange: '#8250df',
+  besoin_identifie: '#bc4c00',
+  en_process: '#1a7f37',
+  dormant: '#57606a',
+  clos: '#6e7781',
+}
+
+export const PISTE_TYPES = {
+  editeur: 'Éditeur de logiciels',
+  client_final: 'Client final / DSI',
+  esn: 'ESN',
+  pure_player_test: 'Pure player du test',
+  cabinet: 'Cabinet de recrutement',
+  transition: 'Management de transition',
+  autre: 'Autre',
+}
+
+export const PISTE_CANAUX = {
+  linkedin: 'LinkedIn',
+  email: 'Email',
+  telephone: 'Téléphone',
+  rencontre: 'Rencontre',
+}
+
+export const PISTE_INTERACTIONS = {
+  message: 'Prise de contact',
+  echange: 'Échange',
+  relance: 'Relance',
+  candidature_spontanee: 'Candidature spontanée',
+}
+
 export const SOURCE_LABELS = {
   france_travail: 'France Travail',
   adzuna: 'Adzuna',
@@ -231,6 +289,7 @@ export function checklistAvancement(offer) {
 }
 
 // Une action planifiée est « due » si son échéance est aujourd'hui (inclus) ou passée.
+// Vaut pour une offre comme pour une piste (même champ `next_action_date`).
 export function actionDue(offer) {
   return Boolean(offer.next_action_date) && new Date(offer.next_action_date) <= new Date().setHours(23, 59, 59)
 }

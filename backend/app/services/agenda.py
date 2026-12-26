@@ -15,7 +15,8 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session, load_only
 
-from ..models import STATUTS_CLOS, Offer, local_now
+from ..models import STATUTS_CLOS, Offer, Piste, local_now
+from .pistes import qui as qui_piste
 from .textutils import parse_iso_dt
 
 DUREE_ENTRETIEN = timedelta(hours=1)
@@ -66,9 +67,10 @@ def _evenement(uid: str, debut: datetime, titre: str, description: str, cree: da
 def agenda_ics(db: Session, maintenant: datetime | None = None) -> str:
     """Le calendrier des entretiens à venir et des actions datées non échues.
 
-    Sont exportés : les entretiens à partir d'aujourd'hui (une heure chacun) et
-    la prochaine action de chaque offre NON close, à partir d'aujourd'hui
-    (événement sur la journée si elle n'a pas d'heure). Le passé n'est pas
+    Sont exportés : les entretiens à partir d'aujourd'hui (une heure chacun),
+    la prochaine action de chaque offre NON close et celle de chaque piste NON
+    close (« Piste : … »), à partir d'aujourd'hui (événement sur la journée si
+    elle n'a pas d'heure). Le passé n'est pas
     exporté : réimporter le fichier ne doit pas repeupler l'agenda d'hier.
     Les UID sont stables : un second import met à jour au lieu de doubler.
     """
@@ -111,5 +113,21 @@ def agenda_ics(db: Session, maintenant: datetime | None = None) -> str:
                 f"offre-{offre.id}-action", action, f"{note} : {qui}",
                 offre.url or "", maintenant, journee=sans_heure,
             )
+    pistes = (
+        db.query(Piste)
+        .options(load_only(
+            Piste.organisation, Piste.personne_nom, Piste.statut,
+            Piste.next_action_date, Piste.next_action_note,
+        ))
+        .filter(Piste.statut != "clos", Piste.next_action_date >= aujourd_hui)
+        .order_by(Piste.id).all()
+    )
+    for piste in pistes:
+        action = piste.next_action_date
+        note = (piste.next_action_note or "").strip() or "Action à faire"
+        lignes += _evenement(
+            f"piste-{piste.id}-action", action, f"Piste : {note} — {qui_piste(piste)}",
+            "", maintenant, journee=(action.hour, action.minute) == (0, 0),
+        )
     lignes.append("END:VCALENDAR")
     return "\r\n".join(pli for ligne in lignes for pli in _pliee(ligne)) + "\r\n"

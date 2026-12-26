@@ -13,7 +13,7 @@ logger = logging.getLogger("jobfinder.journal")
 # comme STATUS_LABELS : une source par langage. Sert aussi à valider le filtre
 # `?kind=` du journal (un type inconnu renverrait une liste vide sans explication).
 KINDS = ["scan", "statut", "ia", "ajout", "entretien", "import", "cv", "restauration", "rappel",
-         "sauvegarde"]
+         "sauvegarde", "piste"]
 
 
 def log_event(db: Session, kind: str, message: str, offer_id: int | None = None) -> None:
