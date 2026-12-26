@@ -14,6 +14,7 @@ const KIND_META = {
   import: ['📥', 'Import'],
   cv: ['📄', 'CV'],
   restauration: ['💾', 'Restauration'],
+  rappel: ['🔔', 'Rappel'],
 }
 
 const PAGE = 100

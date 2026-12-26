@@ -2,18 +2,27 @@
 
 Le digest du matin dit ce qu'il y a à faire aujourd'hui ; ce rappel-ci part la
 veille, pour laisser le temps de préparer un entretien.
+
+Deux déclencheurs, un seul email : l'appli web l'envoie à 18 h si elle tourne,
+et le scan planifié du matin (`python -m app.cli scan`, donc `scan.bat`)
+l'envoie aussi — sinon, sans l'appli ouverte, il ne partait jamais. Les deux
+passent par `envoyer_rappel_une_fois()`, qui mémorise chaque envoi dans le
+journal d'activité : le même contenu pour la même date ne part pas deux fois,
+mais une échéance ajoutée dans la journée pour demain redéclenche l'envoi à 18 h.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from datetime import datetime, time, timedelta
 
 from sqlalchemy.orm import Session, load_only
 
-from ..models import STATUTS_CLOS, Offer, local_now
+from ..models import STATUTS_CLOS, ActivityLog, Offer, local_now
 from .echeances import offres_avec_interview_dans
 from .emailer import send_email, smtp_configured, texte_html as _txt
-from .textutils import parse_iso_dt
+from .journal import log_event
 
 logger = logging.getLogger("jobfinder.rappels")
 
@@ -114,3 +123,44 @@ def envoyer_rappel(db: Session, echeances: dict | None = None) -> bool:
     except Exception:  # noqa: BLE001 — un rappel raté ne casse rien
         logger.exception("Envoi du rappel de la veille impossible")
         return False
+
+
+# Type d'événement du journal d'activité qui sert de mémoire des envois.
+KIND_RAPPEL = "rappel"
+
+
+def _reference(echeances: dict) -> str:
+    """Empreinte courte du contenu du rappel (date + entretiens + actions)."""
+    contenu = json.dumps(echeances, sort_keys=True, ensure_ascii=False)
+    return "réf. " + hashlib.sha1(contenu.encode("utf-8")).hexdigest()[:10]
+
+
+def rappel_deja_envoye(db: Session, echeances: dict) -> bool:
+    """Ce rappel précis (même date, même contenu) est-il déjà parti ?"""
+    return db.query(ActivityLog.id).filter(
+        ActivityLog.kind == KIND_RAPPEL,
+        ActivityLog.message.contains(_reference(echeances), autoescape=True),
+    ).first() is not None
+
+
+def envoyer_rappel_une_fois(db: Session) -> bool:
+    """Envoie le rappel de la veille s'il n'est pas déjà parti. True si envoyé maintenant.
+
+    Idempotent : appelable par le scan du matin ET par l'appli web à 18 h sans
+    double email. Un envoi raté n'est pas mémorisé — il sera retenté au
+    prochain appel.
+    """
+    echeances = echeances_de_demain(db)
+    if rappel_deja_envoye(db, echeances):
+        logger.info("Rappel de la veille : déjà envoyé pour le %s.", echeances["date"])
+        return False
+    if not envoyer_rappel(db, echeances):
+        return False
+    demain = datetime.fromisoformat(echeances["date"])
+    log_event(
+        db, KIND_RAPPEL,
+        f"Rappel de la veille envoyé pour le {demain:%d/%m/%Y} : "
+        f"{len(echeances['entretiens'])} entretien(s), {len(echeances['actions'])} action(s). "
+        f"[{_reference(echeances)}]",
+    )
+    return True

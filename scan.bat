@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================
-REM  Job Finder - scan + digest sans interface
+REM  Job Finder - scan + digest + rappel de la veille, sans interface
 REM  A planifier via le Planificateur de taches Windows si tu ne
 REM  laisses pas l'application ouverte en permanence (README 5).
 REM ============================================================
@@ -22,6 +22,9 @@ if not exist "venv\Scripts\python.exe" (
     exit /b 1
 )
 
+REM "cli scan" envoie aussi le rappel des entretiens/actions de DEMAIN : sans
+REM l'appli ouverte a 18 h, personne d'autre ne l'envoie. Aucun doublon si
+REM l'appli tourne quand meme le soir (envoi memorise dans le journal).
 venv\Scripts\python -m app.cli scan >> "%JOURNAL%" 2>&1
 set "CODE=%ERRORLEVEL%"
 echo [code de sortie : %CODE%] >> "%JOURNAL%"

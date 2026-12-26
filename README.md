@@ -53,7 +53,7 @@ Tout est modifiable dans l'onglet **Profil & CV**.
 | **« Pourquoi ce score ? »** | Chaque offre affiche le détail de son score, critère par critère |
 | **Dédoublonnage** | Une même offre vue sur deux sites = une seule fiche (les autres sources sont listées dessus) |
 | **Statuts** | Nouvelle → Vue → À postuler → Postulée → Relancée → Entretien → Refusée / Fermée — **modifiés uniquement par toi** |
-| **Point quotidien** | Scan automatique chaque matin (07:30 par défaut) + tableau de bord + email récapitulatif (pépites, relances, objectif hebdo) |
+| **Point quotidien** | Scan automatique chaque matin (07:30 par défaut) + tableau de bord + email récapitulatif (entretiens à venir en tête, pépites, relances, candidatures sans réponse à classer, objectif hebdo) |
 | **Lettres de motivation** | Génération d'une lettre adaptée à l'offre (Claude local), éditable, copiable, export Word |
 | **Préparation d'entretien** | Fiche générée par Claude : pitch, points forts face à l'annonce, questions probables, vigilances, questions à poser |
 | **Pipeline Kanban** | Colonnes par statut, cartes en glisser-déposer |
@@ -69,7 +69,7 @@ Tout est modifiable dans l'onglet **Profil & CV**.
 | **Simulation d'entretien** | Claude joue le recruteur : questions, retours sur tes réponses, ce qu'il attend |
 | **Version ATS du CV** | Titre, accroche et puces réécrits avec les mots de l'offre, sans rien inventer |
 | **Bilan hebdomadaire** | Chiffres de la semaine + commentaire de Claude : ce qui avance, ce qui bloque, 3 actions |
-| **Rappels** | Email à 18 h la veille d'un entretien ou d'une action datée |
+| **Rappels** | Email la veille d'un entretien ou d'une action datée : à 18 h si l'application est ouverte, et dès le scan planifié du matin sinon (jamais deux fois le même) |
 | **Confort** | Recherches sauvegardées, comparateur d'offres, raccourcis clavier et palette (Ctrl+K), import/export CSV |
 | **Mobile** | Application installable sur l'écran d'accueil (PWA), interface adaptée au téléphone |
 
@@ -188,7 +188,11 @@ Le digest est envoyé chaque matin après le scan (si le SMTP est configuré). A
   quotidien », 07:30 par défaut) puis met à jour le tableau de bord et envoie l'email.
 - **Application fermée** : planifie `scan.bat` dans le **Planificateur de tâches Windows**
   (Créer une tâche de base → Quotidien → 07:30 → Démarrer un programme → `C:\...\Job-Finder\scan.bat`).
-  Le scan et l'email fonctionnent alors même sans interface ouverte.
+  Le scan et l'email fonctionnent alors même sans interface ouverte. Ce scan envoie aussi le
+  **rappel de la veille** (entretiens et actions de demain) : l'application ne l'envoie à 18 h que
+  si elle est ouverte. Si elle l'est quand même le soir, pas de doublon — l'envoi est mémorisé dans
+  le journal d'activité, et ne repart que si une échéance a été ajoutée entre-temps.
+  `python -m app.cli rappel` l'envoie à la demande, avec la même garantie.
 - Pour lancer l'application automatiquement au démarrage de Windows : mets un raccourci vers `start.bat`
   dans le dossier `shell:startup`.
 - **Les deux à la fois, c'est sans risque** : un verrou de fichier (`data/scan.lock`) empêche
