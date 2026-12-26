@@ -649,3 +649,13 @@ table.simple td { padding: 7px 8px; border-bottom: 1px solid #eaeef2; vertical-a
   .tri-actions button { flex: 1 1 45%; min-height: 44px; }
   .tri-actions kbd { display: none; }
 }
+
+/* Tableau de bord : titre d'offre cliquable (ouvre la fiche) + lien vers le site. */
+button.titre-offre {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--link, #0969da);
+  cursor: pointer; text-align: left;
+}
+button.titre-offre:hover { text-decoration: underline; }
+a.vers-site { margin-left: 6px; text-decoration: none; opacity: .7; }
+a.vers-site:hover { opacity: 1; }
+button.mini { padding: 3px 8px; font-size: 12px; }

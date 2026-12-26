@@ -1,8 +1,8 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from .config import settings
 from .database import Base
@@ -123,6 +123,18 @@ class Offer(Base):
     # Date de la tentative AUTOMATIQUE de récupération de la description
     # complète au scan (une seule par offre : voir scan.enrichir_offres_courtes).
     enrichment_tried_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+# Longueur à partir de laquelle une description est une annonce et non un
+# extrait — même valeur que scoring._DESCRIPTION_TROP_COURTE (un test le
+# vérifie) : en dessous, le critère « compétences » n'a pas pu être noté.
+DESCRIPTION_COMPLETE_MIN = 400
+
+# Calculée en SQL : la liste des offres peut la renvoyer sans charger la
+# description elle-même. Sert à la définition d'une pépite (digest.gems).
+Offer.description_complete = column_property(
+    func.length(Offer.description) >= DESCRIPTION_COMPLETE_MIN
+)
 
 
 class Profile(Base):

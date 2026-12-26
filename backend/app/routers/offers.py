@@ -52,7 +52,7 @@ SUMMARY_COLUMNS = load_only(
     Offer.contract_type, Offer.salary_text, Offer.remote, Offer.url,
     Offer.published_at, Offer.collected_at, Offer.still_online, Offer.score,
     Offer.ai_score, Offer.final_score, Offer.status, Offer.favorite,
-    Offer.next_action_date, Offer.checklist,
+    Offer.next_action_date, Offer.checklist, Offer.description_complete,
 )
 
 

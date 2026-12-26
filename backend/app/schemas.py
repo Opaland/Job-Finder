@@ -24,6 +24,8 @@ class OfferSummary(BaseModel):
     score: float
     ai_score: float | None
     final_score: float
+    # Faux tant que la source n'a donné qu'un extrait (voir models.DESCRIPTION_COMPLETE_MIN).
+    description_complete: bool | None = None
     status: str
     favorite: bool
     next_action_date: datetime | None = None

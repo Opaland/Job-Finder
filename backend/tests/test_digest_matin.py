@@ -31,6 +31,7 @@ _compteur = iter(range(10_000))
 
 def _offre(db, titre, status="nouvelle", score=90.0, historique=None, **kw):
     n = next(_compteur)
+    kw.setdefault("ai_score", 90.0)   # score confirmé : sans cela, jamais une pépite
     offer = Offer(
         fingerprint=f"fp-matin-{n}", source=kw.pop("source", "apec"), source_id=f"matin-{n}",
         title=titre, company="ACME", url=f"https://exemple.fr/{n}", status=status,

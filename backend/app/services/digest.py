@@ -75,15 +75,17 @@ SANS_REPONSE_APRES_JOURS = 30
 # l'email et compteur doublés).
 FENETRE_NOUVELLES_HEURES = 24
 
-# Une « pépite » : offre ouverte non traitée dont le score atteint ce seuil.
-# Mesuré sur le marché réel (225 offres APEC/HelloWork, 30/09/2026) : le score
-# plafonne de fait à ~69 pour la quasi-totalité des offres QA/Lyon/CDI tant que
-# la description est trop courte pour noter les compétences (cf.
-# _DESCRIPTION_TROP_COURTE, scoring.py) — même un avis IA parfait (100) ne
-# produit alors que 0,5×69+0,5×100=84,5, sous l'ancien seuil de 85. Deux
-# offres réelles jugées par l'IA comme un fit quasi parfait n'étaient donc
-# jamais remontées comme pépites. Resserré à 80 pour rester un signal rare
-# (aucune offre n'atteint 85+ dans ce relevé) sans être hors de portée.
+# Une « pépite » : offre ouverte non traitée dont le score atteint ce seuil ET
+# dont le score est CONFIRMÉ — annonce complète, ou avis de l'IA.
+#
+# Historique : 85 à l'origine, abaissé à 80 le 16/10/2026 (issue #41) parce
+# qu'une description tronquée plafonnait le score vers 69. Depuis le barème
+# version 2 (27/12/2026), le critère « compétences » est neutralisé sur un
+# extrait : un simple « Test Manager · Lyon · CDI » de 283 caractères atteint
+# 90 sans que rien n'ait été lu de l'annonce. Remonter le seuil aurait de
+# nouveau exclu les vraies bonnes offres ; on exige plutôt une preuve — une
+# pépite reste un signal rare, et un extrait prometteur reste visible en tête
+# du Top 10 et du tri du matin, où l'enrichissement ou l'IA peut le confirmer.
 GEM_SCORE = 80
 
 
@@ -93,6 +95,10 @@ GEM_SCORE = 80
 _ENCORE_EN_LIGNE = Offer.still_online.isnot(False)
 
 
+# Le score d'un simple extrait n'est qu'une présomption (titre, lieu, contrat).
+SCORE_CONFIRME = or_(Offer.description_complete, Offer.ai_score.isnot(None))
+
+
 def gems(db: Session) -> list[Offer]:
     """Les meilleures offres pas encore traitées — à regarder en priorité."""
     return (
@@ -100,6 +106,7 @@ def gems(db: Session) -> list[Offer]:
         .options(_brief_only())
         .filter(
             Offer.final_score >= GEM_SCORE,
+            SCORE_CONFIRME,
             Offer.status.in_(STATUTS_NON_TRAITES),
             _ENCORE_EN_LIGNE,
         )
@@ -502,7 +509,7 @@ def digest_html(payload: dict) -> str:
 )}</table>''' if payload.get("todo_today") else ''}
 
 {f'''<h3 style="color:#1a7f37">💎 Pépites à regarder en priorité ({len(payload["gems"])})</h3>
-<p style="color:#57606a;margin-top:0">Score ≥ {GEM_SCORE}, pas encore traitées.</p>
+<p style="color:#57606a;margin-top:0">Score ≥ {GEM_SCORE} sur une annonce complète ou confirmé par l'IA, pas encore traitées.</p>
 <table style="border-collapse:collapse;width:100%" border="0">{rows(payload["gems"])}</table>''' if payload.get("gems") else ''}
 
 {f'''<p><b>Objectif de la semaine :</b> {payload["weekly"]["sent"]} / {payload["weekly"]["goal"]} candidature(s) envoyée(s){' ✅' if payload["weekly"]["sent"] >= payload["weekly"]["goal"] > 0 else ''}</p>''' if payload.get("weekly", {}).get("goal") else ''}

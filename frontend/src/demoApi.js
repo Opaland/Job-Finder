@@ -4,7 +4,7 @@
 import data from './demoData.json'
 // Import sûr : api.js ne charge demoApi.js que dynamiquement (pas de cycle).
 import {
-  GEM_SCORE, SOURCE_LABELS, STATUS_LABELS,
+  estPepite, SOURCE_LABELS, STATUS_LABELS,
   STATUTS_CANDIDATURE, STATUTS_CLOS, STATUTS_EN_ATTENTE, STATUTS_NON_TRAITES, STATUTS_REPONSE,
 } from './api.js'
 
@@ -369,7 +369,7 @@ export async function demoRequest(path, options = {}) {
       candidatures_envoyees: compte('postulee'), relances: compte('relancee'),
       entretiens_obtenus: compte('entretien'), entretiens_a_venir: 0,
       nouvelles_offres_collectees: state.offers.length, pepites_en_attente:
-        state.offers.filter((o) => o.final_score >= GEM_SCORE && STATUTS_NON_TRAITES.includes(o.status)).length,
+        state.offers.filter(estPepite).length,
       relances_en_retard: 0, actions_en_retard: 0,
     }
   }

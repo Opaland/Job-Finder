@@ -193,6 +193,14 @@ export const SOURCE_LABELS = {
 // Seuil « pépite » — garder aligné avec GEM_SCORE (backend/app/services/digest.py).
 export const GEM_SCORE = 80
 
+// Une pépite : score au seuil, pas encore traitée, et score CONFIRMÉ (annonce
+// complète ou avis de l'IA) — même règle que gems() côté backend. Le score d'un
+// simple extrait (APEC, HelloWork) ne repose que sur le titre, le lieu et le contrat.
+export const estPepite = (offer) =>
+  offer.final_score >= GEM_SCORE
+  && STATUTS_NON_TRAITES.includes(offer.status)
+  && (offer.description_complete !== false || offer.ai_score != null)
+
 // Seuils alignés à la main avec badge_color (backend/app/services/digest.py,
 // email HTML du point quotidien) — pas d'import possible entre les deux.
 export function scoreColor(score) {

@@ -1,7 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api, DEMO, downloadFile, formatDate, GEM_SCORE, scoreColor, SOURCE_LABELS, STATUS_LABELS } from '../api.js'
 import { useToast } from '../App.jsx'
 import Chargement from './Chargement.jsx'
+import OfferDetail from './OfferDetail.jsx'
+
+// Le titre ouvre la fiche DANS l'application (tiroir) : c'est là que se
+// trouvent le statut, les notes, la lettre. Le site d'origine reste à un clic (↗).
+const OuvrirFiche = createContext(() => {})
+
+function Titre({ offer, style }) {
+  const ouvrir = useContext(OuvrirFiche)
+  return (
+    <>
+      <button type="button" className="titre-offre" style={style} onClick={() => ouvrir(offer.id)}>
+        {offer.title}
+      </button>
+      {offer.url && (
+        <a href={offer.url} target="_blank" rel="noreferrer" className="vers-site"
+           title="Ouvrir l'annonce sur le site d'origine" aria-label={`Ouvrir « ${offer.title} » sur le site d'origine`}>↗</a>
+      )}
+    </>
+  )
+}
+
+const dansJours = (jours) => {
+  const d = new Date()
+  d.setDate(d.getDate() + jours)
+  d.setHours(9, 0, 0, 0)
+  // Heure locale sans fuseau, comme le reste de l'application.
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
+}
 
 function OfferLine({ offer }) {
   return (
@@ -12,9 +40,7 @@ function OfferLine({ offer }) {
         </span>
       </td>
       <td>
-        <a href={offer.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>
-          {offer.title}
-        </a>
+        <Titre offer={offer} style={{ fontWeight: 600 }} />
         <div className="hint">
           {offer.company || 'Entreprise non précisée'} — {offer.location || 'Lieu non précisé'}
           {offer.remote ? ' · télétravail' : ''}
@@ -27,17 +53,21 @@ function OfferLine({ offer }) {
 }
 
 // Ligne « statut + offre + score », partagée par les cartes de relance et de suivi.
-function StatusRow({ offer }) {
+function StatusRow({ offer, actions }) {
   return (
     <tr>
       <td style={{ whiteSpace: 'nowrap' }}>
         <span className="chip">{STATUS_LABELS[offer.status] || offer.status}</span>
       </td>
       <td>
-        <a href={offer.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>{offer.title}</a>
-        <div className="hint">{offer.company} — {offer.location}</div>
+        <Titre offer={offer} style={{ fontWeight: 600 }} />
+        <div className="hint">
+          {offer.company} — {offer.location}
+          {offer.jours_attente != null && ` · sans nouvelle depuis ${offer.jours_attente} j`}
+        </div>
       </td>
       <td>{Math.round(offer.final_score)}</td>
+      {actions && <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>{actions(offer)}</td>}
     </tr>
   )
 }
@@ -49,7 +79,23 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
   const [bilan, setBilan] = useState(null)
   const [bilanDate, setBilanDate] = useState(null)
   const [bilanEnCours, setBilanEnCours] = useState(false)
+  const [selectedId, setSelectedId] = useState(null)
+  const [busy, setBusy] = useState(null)   // id de l'offre dont une action rapide est en cours
   const showToast = useToast()
+
+  // Action rapide sur une ligne : met l'offre à jour puis recharge le point du jour.
+  const runAction = async (offerId, body, message) => {
+    setBusy(offerId)
+    try {
+      await api.updateOffer(offerId, body)
+      showToast(message)
+      await load()
+    } catch (err) {
+      showToast(err.message, true)
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const load = async () => {
     try {
@@ -82,6 +128,7 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
   const scan = p.last_scan
 
   return (
+    <OuvrirFiche.Provider value={setSelectedId}>
     <div>
       <h1>Tableau de bord</h1>
       <p className="page-sub">Point du {digest.date} — état des lieux de ta recherche</p>
@@ -125,7 +172,7 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
                   <td>
                     <b>{f.label}</b>
                     <div className="hint">
-                      <a href={f.url} target="_blank" rel="noreferrer">{f.title}</a> — {f.company}
+                      <Titre offer={f} /> — {f.company}
                     </div>
                   </td>
                   <td>
@@ -155,10 +202,22 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
                   <td>
                     <b>{a.action_note || 'Action prévue'}</b>
                     <div className="hint">
-                      <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> — {a.company}
+                      <Titre offer={a} /> — {a.company}
                     </div>
                   </td>
                   <td>{STATUS_LABELS[a.status] || a.status}</td>
+                  <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    <button
+                      className="secondary mini" disabled={busy === a.id}
+                      title="L'action est faite : elle disparaît de la liste"
+                      onClick={() => runAction(a.id, { next_action_date: null, next_action_note: '' }, 'Action marquée comme faite.')}
+                    >✓ Fait</button>{' '}
+                    <button
+                      className="secondary mini" disabled={busy === a.id}
+                      title="Repousse l'action d'une semaine"
+                      onClick={() => runAction(a.id, { next_action_date: dansJours(7) }, 'Action reportée de 7 jours.')}
+                    >+7 j</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -193,7 +252,7 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
                     {e.aujourdhui && <span className="chip" style={{ marginLeft: 6 }}>aujourd'hui</span>}
                   </td>
                   <td>
-                    <a href={e.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>{e.title}</a>
+                    <Titre offer={e} style={{ fontWeight: 600 }} />
                     <div className="hint">
                       {e.company}{e.format ? ` · ${e.format}` : ''}{e.interlocuteur ? ` · ${e.interlocuteur}` : ''}
                     </div>
@@ -280,7 +339,7 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
       {p.gems?.length > 0 && (
         <div className="card" style={{ borderColor: '#aceebb' }}>
           <h2 style={{ color: '#1a7f37' }}>💎 Pépites à regarder en priorité ({p.gems.length})</h2>
-          <p className="hint" style={{ marginTop: 0 }}>Score ≥ {GEM_SCORE}, pas encore traitées.</p>
+          <p className="hint" style={{ marginTop: 0 }}>Score ≥ {GEM_SCORE} confirmé (annonce complète ou avis de l'IA), pas encore traitées.</p>
           <table className="simple">
             <tbody>{p.gems.map((o) => <OfferLine key={o.id} offer={o} />)}</tbody>
           </table>
@@ -327,10 +386,49 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
         <div className="card" style={{ borderColor: '#f0b37e' }}>
           <h2 style={{ color: '#bc4c00' }}>⏰ Candidatures à relancer ({p.to_relaunch.length})</h2>
           <p className="hint" style={{ marginTop: 0 }}>
-            Postulées ou relancées il y a plus de 7 jours, sans changement depuis.
+            Postulées ou relancées il y a plus de 7 jours, sans changement depuis — les plus anciennes d'abord.
           </p>
           <table className="simple">
-            <tbody>{p.to_relaunch.map((o) => <StatusRow key={o.id} offer={o} />)}</tbody>
+            <tbody>
+              {p.to_relaunch.map((o) => (
+                <StatusRow
+                  key={o.id} offer={o}
+                  actions={(offre) => (
+                    <button
+                      className="secondary mini" disabled={busy === offre.id}
+                      title="Tu viens de relancer : passe l'offre au statut « Relancée »"
+                      onClick={() => runAction(offre.id, { status: 'relancee' }, 'Offre passée en « Relancée ».')}
+                    >✉️ Relancée</button>
+                  )}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {p.sans_reponse?.length > 0 && (
+        <div className="card">
+          <h2>🕳️ Sans réponse — à classer ? ({p.sans_reponse.length})</h2>
+          <p className="hint" style={{ marginTop: 0 }}>
+            Déjà relancées deux fois, ou sans aucun mouvement depuis un mois. Rien n'est classé
+            à ta place : à toi de décider si tu tournes la page.
+          </p>
+          <table className="simple">
+            <tbody>
+              {p.sans_reponse.map((o) => (
+                <StatusRow
+                  key={o.id} offer={o}
+                  actions={(offre) => (
+                    <button
+                      className="secondary mini" disabled={busy === offre.id}
+                      title="Classe l'offre au statut « Fermée » (modifiable ensuite depuis sa fiche)"
+                      onClick={() => runAction(offre.id, { status: 'fermee' }, 'Offre classée. Tu peux la rouvrir depuis sa fiche.')}
+                    >Classer</button>
+                  )}
+                />
+              ))}
+            </tbody>
           </table>
         </div>
       )}
@@ -352,6 +450,10 @@ export default function Dashboard({ scanning, goToOffers, goToSources }) {
           </table>
         </div>
       )}
+      {selectedId && (
+        <OfferDetail offerId={selectedId} onClose={() => { setSelectedId(null); load() }} />
+      )}
     </div>
+    </OuvrirFiche.Provider>
   )
 }

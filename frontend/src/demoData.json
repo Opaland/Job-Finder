@@ -68,7 +68,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "Madame, Monsieur,\n\nTest Manager avec 15 ans d'expérience en qualité logicielle, dont 7 ans dédiés à l'édition de logiciels de santé en environnement ISO 13485 et IEC 62304, je suis particulièrement intéressé par votre poste de Test Manager. Piloter une équipe de testeurs sur une stratégie risk-based testing, avec automatisation Selenium/Playwright et tests API KarateDSL, correspond exactement à l'expertise que j'ai construite mission après mission dans ce secteur exigeant.\n\nChez Maela, éditeur de logiciels de santé en SaaS, j'ai encadré une équipe de 8 testeurs répartis par squad et endossé le rôle d'Incident Manager en production. J'y ai déployé une stratégie de test interprojets combinant tests API (KarateDSL) et tests IHM (Cucumber/Selenium/Cypress) sur Web et Mobile, industrialisée via GitLab CI/CD. J'ai piloté les mises en production hebdomadaires en conformité ISO 13485, avec Jira Software/Service Desk et Squash TM comme référentiels, et j'ai été référent sur ces deux outils pour l'ensemble des équipes. Résultat concret : -60 % de bugs en production et une dette technique divisée par 2,5 (de 900 à 350 points) — la preuve qu'une gouvernance qualité rigoureuse, associée à une automatisation bien pensée, produit des résultats mesurables.\n\nCette expérience s'inscrit dans un parcours plus large où j'ai toujours occupé ce rôle de bâtisseur de processus de test dans le secteur santé : chez Maincare Solutions, j'ai fait grandir une cellule qualité de 1 à 4 collaborateurs sur un DPI, en environnement Agile/Scrum, avec Risk-Based Testing et Session Based Testing. Plus récemment, chez Softway Medical, j'ai pris la direction fonctionnelle de la QA sur 45 testeurs et 7 sites, en pilotant notamment la conformité IEC 62304 des processus de test automatisés E2E et API — une vision stratégique de la fonction QA que je peux aujourd'hui remettre au service d'une équipe opérationnelle de 6 testeurs, avec toute l'implication terrain que cela suppose.\n\nCe qui me porte dans ce métier, c'est cette conviction que le testeur est le dernier rempart entre le client et l'entreprise, garant que chaque fonctionnalité répond aux attentes des utilisateurs — une responsabilité d'autant plus forte dans le secteur de la santé, où la qualité logicielle est une obligation réglementaire autant qu'un engagement envers les patients et les professionnels de santé.\n\nRejoindre un éditeur de logiciels de santé à Lyon, où je pourrais mettre au service de votre équipe mon expérience du risk-based testing, de l'industrialisation de l'automatisation et du pilotage des releases en environnement normé, est une perspective qui me motive pleinement.\n\nJe serais ravi d'échanger avec vous pour vous expliquer comment mon profil pourrait répondre à vos attentes. Disponible pour un entretien à votre convenance, je reste à votre disposition pour toute information complémentaire.\n\nDans l'attente de vous rencontrer, je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.\n\nCédric Moretti",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 4,
@@ -138,7 +139,8 @@
    "favorite": true,
    "notes": "Postulé le 22/08 — relance prévue le 29/08. Contact : cabinet, Mme Durand.",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 3,
@@ -208,7 +210,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 2,
@@ -278,7 +281,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 5,
@@ -354,7 +358,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   },
   {
    "id": 6,
@@ -430,7 +435,8 @@
    "favorite": false,
    "notes": "",
    "cover_letter": "",
-   "other_sources": []
+   "other_sources": [],
+   "description_complete": true
   }
  ],
  "profile": {
@@ -557,7 +563,16 @@
    "hellowork": true
   },
   "weekly_goal": 5,
-  "search_queries": ["test manager", "responsable recette", "responsable qualification", "qualité logicielle", "QA", "assurance qualité", "testeur", "quality assurance"]
+  "search_queries": [
+   "test manager",
+   "responsable recette",
+   "responsable qualification",
+   "qualité logicielle",
+   "QA",
+   "assurance qualité",
+   "testeur",
+   "quality assurance"
+  ]
  },
  "digest": {
   "id": 1,
