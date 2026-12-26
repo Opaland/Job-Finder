@@ -11,6 +11,7 @@ from ..models import (
     OFFER_STATUSES, PISTE_CANAUX, PISTE_STATUT_LABELS, PISTE_TYPES, STATUS_LABELS,
     Offer, Piste, Profile, local_now,
 )
+from ..services.agenda import agenda_ics
 from ..services.justificatif import justificatif_pdf
 from ..services.journal import log_event
 from ..services.scan import find_twin, index_offres_connues, profile_to_dict, rescore_offer
@@ -37,6 +38,16 @@ def justificatif(
         content=contenu,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{nom}"'},
+    )
+
+
+@router.get("/agenda.ics")
+def agenda(db: Session = Depends(get_db)):
+    """Entretiens à venir et actions datées, à importer dans son agenda."""
+    return Response(
+        content=agenda_ics(db),
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="job-finder-agenda.ics"'},
     )
 
 

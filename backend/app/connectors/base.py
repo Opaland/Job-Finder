@@ -67,13 +67,45 @@ def parse_published(value) -> datetime | None:
 
 
 # Requêtes par défaut, utilisées quand le profil n'en définit pas.
-DEFAULT_QUERIES = ["test manager", "QA", "responsable test", "testeur", "quality assurance"]
+#
+# Les intitulés FRANÇAIS passent devant : mesuré sur HelloWork le 12/12/2026,
+# « quality assurance » ramenait 5 offres contre 132 pour « assurance qualité »,
+# et une offre pertinente (« Ingénieur Assurance Qualité - Software R&D »)
+# manquait à l'appel. Les DSI, mutuelles, industriels et acteurs de la santé
+# lyonnais parlent de « recette » et de « qualification », pas de « QA ».
+DEFAULT_QUERIES = [
+    "test manager", "responsable recette", "responsable qualification",
+    "qualité logicielle", "QA", "assurance qualité", "testeur", "quality assurance",
+]
+# Les défauts d'AVANT le 26/12/2026, tels que le seed les a écrits dans le
+# profil de chaque base existante. Sert uniquement à reconnaître un profil
+# jamais personnalisé pour le mettre à niveau (services/seeding.py).
+ANCIENNES_REQUETES_PAR_DEFAUT = ["test manager", "QA", "responsable test", "testeur", "quality assurance"]
+
+# Budget de requêtes par scan pour une source SANS clé. Avant, chaque connecteur
+# tronquait la liste à sa façon (3 pour HelloWork, 4 pour l'APEC) : la cinquième
+# requête du profil n'était envoyée NULLE PART, et rien dans l'écran Profil ne
+# le disait. Une seule borne, affichée telle quelle dans l'interface.
+REQUETES_MAX = 8
+# Variantes « télétravail complet », nationales : les deux premières suffisent
+# (le télétravail intégral reste rare sur ces postes).
+REQUETES_TELETRAVAIL_MAX = 2
 
 
 def profile_queries(profile: dict) -> list[str]:
     """Requêtes de scan du profil, ou les défauts si rien n'est configuré."""
     queries = [q.strip() for q in (profile.get("search_queries") or []) if isinstance(q, str) and q.strip()]
     return queries or list(DEFAULT_QUERIES)
+
+
+def requetes_locales(profile: dict) -> list[str]:
+    """Les requêtes réellement envoyées autour de Lyon par une source sans clé."""
+    return profile_queries(profile)[:REQUETES_MAX]
+
+
+def requetes_teletravail(profile: dict) -> list[str]:
+    """Les requêtes déclinées en recherche nationale « télétravail complet »."""
+    return profile_queries(profile)[:REQUETES_TELETRAVAIL_MAX]
 
 
 # Ce que veut dire un code HTTP, du point de vue de l'utilisateur.
@@ -278,6 +310,11 @@ class Connector:
     name = "base"
     label = "Base"
     needs_key = False
+    # Vrai si la source ne livre qu'un extrait ET que la page publique de
+    # l'offre porte l'annonce entière, lisible sans navigateur : le scan va
+    # alors la chercher (services/scan.py, `enrichir_offres_courtes`). Faux
+    # pour l'APEC, dont la page de détail ne rend que son bandeau de cookies.
+    description_sur_la_page = False
 
     def is_configured(self) -> bool:
         return True

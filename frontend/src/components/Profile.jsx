@@ -171,8 +171,9 @@ export default function ProfilePage() {
         <h2>Requêtes de scan</h2>
         <p className="hint" style={{ marginTop: 0 }}>
           Les recherches envoyées à chaque site d'emploi lors d'un scan (autour de Lyon + variantes
-          télétravail automatiques). Chaque source applique sa propre limite de requêtes ; les
-          premières de la liste sont prioritaires. Vide = requêtes QA par défaut.
+          télétravail automatiques). Les 8 premières sont envoyées à l'APEC, à HelloWork et à
+          Free-Work ; les sources à clé (quotas) n'en prennent que 2 à 4. L'ordre compte : mets
+          les plus importantes en tête. Vide = requêtes QA par défaut.
         </p>
         <TagEditor
           values={profile.search_queries || []}

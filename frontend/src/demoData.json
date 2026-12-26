@@ -557,13 +557,7 @@
    "hellowork": true
   },
   "weekly_goal": 5,
-  "search_queries": [
-   "test manager",
-   "QA",
-   "responsable test",
-   "testeur",
-   "quality assurance"
-  ]
+  "search_queries": ["test manager", "responsable recette", "responsable qualification", "qualité logicielle", "QA", "assurance qualité", "testeur", "quality assurance"]
  },
  "digest": {
   "id": 1,

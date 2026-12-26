@@ -9,7 +9,8 @@ from __future__ import annotations
 from ..config import settings  # noqa: F401  (pas de clé nécessaire, import gardé pour homogénéité)
 from .base import (
     Connector, ConnectorResult, RawOffer,
-    aucune_offre, dedupe_raw, parse_published, profile_queries, resume_erreur,
+    aucune_offre, dedupe_raw, parse_published, requetes_locales, requetes_teletravail,
+    resume_erreur,
 )
 
 SEARCH_URL = "https://www.apec.fr/cms/webservices/rechercheOffre"
@@ -103,7 +104,6 @@ class ApecConnector(Connector):
         c'est ici que se joue le filtre géographique, la partie qui a déjà
         régressé une fois (une recherche « Lyon » renvoyait Nantes).
         """
-        keywords = profile_queries(profile)
         requetes = [
             {
                 "activeFiltre": True,
@@ -112,13 +112,13 @@ class ApecConnector(Connector):
                 "pagination": {"range": 50, "startIndex": 0},
                 "sorts": [{"type": "SCORE", "direction": "DESCENDING"}],
             }
-            for kw in keywords[:4]
+            for kw in requetes_locales(profile)
         ]
         # Recherche nationale télétravail : pas de « lieux », c'est volontaire.
         requetes.append(
             {
                 "activeFiltre": True,
-                "motsCles": f"{keywords[0]} télétravail",
+                "motsCles": f"{requetes_teletravail(profile)[0]} télétravail",
                 "pagination": {"range": 50, "startIndex": 0},
                 "sorts": [{"type": "DATE", "direction": "DESCENDING"}],
             }

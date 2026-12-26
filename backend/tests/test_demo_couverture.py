@@ -29,6 +29,7 @@ ROUTES_FICHIERS = {
     "/api/exports/justificatif.pdf",
     "/api/exports/offres.csv",
     "/api/exports/pistes.csv",
+    "/api/exports/agenda.ics",
 }
 
 
