@@ -228,25 +228,23 @@ def test_nouvelles_offres_tronquees_a_25_mais_new_count_exact(db):
     assert len(payload["new_offers"]) == 25
 
 
-def test_nouvelles_offres_fenetre_de_26_heures_frontiere_exacte(db, monkeypatch):
-    """`since = local_now() - timedelta(hours=26)` : une offre collectée à
-    26h00 pile est encore une « nouvelle offre » ; à 26h30, elle ne l'est
-    déjà plus. Avec une marge de seulement 30 min, un `26` muté en `27`
-    élargit la fenêtre à 27h — assez pour admettre à tort l'offre à 26h30."""
+def test_nouvelles_offres_fenetre_de_24_heures_frontiere_exacte(db, monkeypatch):
+    """Une offre collectée à 24h00 pile est encore une « nouvelle offre » ; à
+    24h30, elle ne l'est plus — elle figurait déjà dans le digest de la veille
+    (l'ancienne marge de 26 h recomptait chaque matin le scan de la veille)."""
     maintenant_fixe = local_now()
     monkeypatch.setattr(digest_module, "local_now", lambda: maintenant_fixe)
     db.add_all([
-        Offer(fingerprint="fp-26h", source="test", source_id="h26", title="Pile 26h",
+        Offer(fingerprint="fp-24h", source="test", source_id="h24", title="Pile 24h",
              company="ACME", status="nouvelle", final_score=70,
-             collected_at=maintenant_fixe - timedelta(hours=26)),
-        Offer(fingerprint="fp-26h30", source="test", source_id="h26h30", title="26h30, trop vieille",
+             collected_at=maintenant_fixe - timedelta(hours=24)),
+        Offer(fingerprint="fp-24h30", source="test", source_id="h24h30", title="24h30, trop vieille",
              company="ACME", status="nouvelle", final_score=70,
-             collected_at=maintenant_fixe - timedelta(hours=26, minutes=30)),
+             collected_at=maintenant_fixe - timedelta(hours=24, minutes=30)),
     ])
     db.commit()
     titres = [o["title"] for o in build_digest(db).payload["new_offers"]]
-    assert "Pile 26h" in titres
-    assert "26h30, trop vieille" not in titres
+    assert titres == ["Pile 24h"]
 
 
 def test_applications_this_week_compte_juste_et_ignore_les_dates_illisibles(db):
@@ -650,7 +648,7 @@ def test_envoi_digest_sujet_sans_new_count_ne_plante_pas(db, monkeypatch):
     db.add(digest)
     db.commit()
     assert send_digest_email(db, digest) is True
-    assert "0 nouvelle(s)" in sujets[0]
+    assert sujets == ["Job Finder — rien de nouveau ce matin"]
 
 
 def test_envoi_digest_echec_ne_marque_pas_lenvoi(db, monkeypatch):
@@ -666,7 +664,7 @@ def test_envoi_digest_echec_ne_marque_pas_lenvoi(db, monkeypatch):
 
 def test_resume_semaine_ignore_les_dates_illisibles_sans_planter(db):
     offre = Offer(fingerprint="fp-illisible", source="test", source_id="illisible",
-                  title="Test Manager", company="ACME",
+                  title="Test Manager", company="ACME", status="postulee",
                   status_history=[{"status": "postulee", "date": "ceci-n-est-pas-une-date"}])
     db.add(offre)
     db.commit()
@@ -677,7 +675,7 @@ def test_resume_semaine_ignore_les_dates_illisibles_sans_planter(db):
 def test_resume_semaine_inclut_le_changement_pile_au_debut_de_semaine(db):
     lundi = debut_de_semaine()
     offre = Offer(fingerprint="fp-pilelundi", source="test", source_id="pilelundi",
-                  title="Test Manager", company="ACME",
+                  title="Test Manager", company="ACME", status="postulee",
                   status_history=[{"status": "postulee", "date": lundi.isoformat()}])
     db.add(offre)
     db.commit()

@@ -26,9 +26,7 @@ from ..services.textutils import parse_iso_dt
 router = APIRouter(prefix="/api", tags=["statistiques"])
 
 # Libellés servis par les connecteurs eux-mêmes : une seule source de vérité.
-from ..connectors import ALL_CONNECTORS
-
-SOURCE_LABELS = {c.name: c.label for c in ALL_CONNECTORS} | {"manuelle": "Ajout manuel"}
+from ..services.libelles import SOURCE_LABELS
 
 
 def _company_stats(db: Session) -> list[dict]:
