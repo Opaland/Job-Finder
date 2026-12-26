@@ -3,7 +3,7 @@
   "email": "ced.moretti@gmail.com",
   "cv_filename": "CV_MORETTI_Cedric.pdf",
   "location_label": "Lyon et alentours (Brignais) + full remote",
-  "location_keywords": ["lyon", "brignais", "villeurbanne", "oullins", "saint-genis-laval", "givors", "vienne", "saint-priest", "venissieux", "bron", "ecully", "tassin", "dardilly", "limonest", "meyzieu", "vaulx-en-velin", "caluire", "rillieux", "chassieu", "saint-fons", "irigny", "pierre-benite", "francheville", "craponne", "brindas", "mornant", "rhone", "69"],
+  "location_keywords": ["lyon", "brignais", "villeurbanne", "oullins", "saint-genis-laval", "givors", "vienne", "saint-priest", "venissieux", "bron", "ecully", "tassin", "dardilly", "limonest", "meyzieu", "vaulx-en-velin", "caluire", "rillieux", "chassieu", "saint-fons", "irigny", "pierre-benite", "francheville", "craponne", "brindas", "mornant", "villefranche-sur-saone", "marcy-l'etoile", "bourgoin-jallieu", "saint-quentin-fallavier", "l'isle-d'abeau", "genas", "decines", "champagne-au-mont-d'or", "la tour-de-salvagny", "sainte-foy-les-lyon", "corbas"],
   "radius_km": 40,
   "remote_ok": true,
   "contracts": ["CDI", "Freelance / Portage"],
