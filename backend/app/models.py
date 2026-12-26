@@ -120,6 +120,10 @@ class Offer(Base):
 
     other_sources: Mapped[list] = mapped_column(JSON, default=list)
 
+    # Date de la tentative AUTOMATIQUE de récupération de la description
+    # complète au scan (une seule par offre : voir scan.enrichir_offres_courtes).
+    enrichment_tried_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
 
 class Profile(Base):
     """Profil unique de l'utilisateur (une seule ligne, id=1)."""
