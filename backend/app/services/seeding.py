@@ -10,6 +10,7 @@ from ..config import SEED_DIR
 from ..connectors.base import ANCIENNES_REQUETES_PAR_DEFAUT, DEFAULT_QUERIES
 from ..models import Profile, local_now
 from .cv_parser import extract_skills
+from .scoring import SCORING_VERSION
 
 logger = logging.getLogger("jobfinder.seed")
 
@@ -30,9 +31,28 @@ def mettre_a_niveau_requetes(profile: Profile) -> bool:
     return True
 
 
+def mettre_a_niveau_scores(db: Session, profile: Profile) -> int | None:
+    """Recalcule toutes les offres si le barème a changé depuis leur scoring.
+
+    Renvoie le nombre d'offres recalculées, ou None s'il n'y avait rien à faire.
+    Les avis IA sont conservés (voir `rescore_offer`) ; aucun statut n'est touché.
+    """
+    from .scan import rescore_all   # import tardif : scan importe ce module-ci indirectement
+    from .scoring import SCORING_VERSION
+
+    if (profile.scoring_version or 0) >= SCORING_VERSION:
+        return None
+    recalculees = rescore_all(db)
+    profile.scoring_version = SCORING_VERSION
+    db.commit()
+    logger.info("Barème en version %d : %d offre(s) recalculée(s)", SCORING_VERSION, recalculees)
+    return recalculees
+
+
 def ensure_profile(db: Session) -> Profile:
     profile = db.get(Profile, 1)
     if profile:
+        mettre_a_niveau_scores(db, profile)
         if mettre_a_niveau_requetes(profile):
             db.commit()
             logger.info("Requêtes de scan par défaut mises à niveau (intitulés français ajoutés)")
@@ -66,6 +86,7 @@ def ensure_profile(db: Session) -> Profile:
         scan_hour=data.get("scan_hour", "07:30"),
         sources_enabled=data.get("sources_enabled", {}),
         search_queries=data.get("search_queries"),
+        scoring_version=SCORING_VERSION,   # base neuve : rien à recalculer
     )
     db.add(profile)
     db.commit()

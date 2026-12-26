@@ -23,6 +23,14 @@ from dataclasses import dataclass, field
 from .marche import montants_annuels
 from .textutils import contains_word, normalize
 
+# Version du barème. À INCRÉMENTER à chaque changement qui modifie les scores :
+# au démarrage suivant, toutes les offres déjà en base sont recalculées
+# (services/seeding.py) — sans cela elles gardent leur ancien score jusqu'à ce
+# que l'utilisateur pense à cliquer « Recalculer » dans son profil.
+#   2 — 27/12/2026 : critère compétences neutralisé sur un extrait, intitulés
+#       français, intitulés ambigus, géographie par code de département.
+SCORING_VERSION = 2
+
 # Titres qui correspondent au métier actuel de Cédric : score maximal.
 CORE_TITLES = [
     "test manager", "qa manager", "qa lead", "lead qa", "test lead", "lead test",

@@ -162,6 +162,10 @@ class Profile(Base):
     # Requêtes envoyées aux sites d'emploi à chaque scan ; None/vide = défauts des connecteurs.
     search_queries: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
+    # Version du barème avec laquelle les offres en base ont été scorées
+    # (voir scoring.SCORING_VERSION) : en retard, tout est recalculé au démarrage.
+    scoring_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=local_now, onupdate=local_now)
 
 

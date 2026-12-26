@@ -132,3 +132,64 @@ def test_la_mise_a_niveau_est_appliquee_au_demarrage():
     db.expire_all()
     assert db.get(Profile, 1).search_queries == DEFAULT_QUERIES
     db.close()
+
+
+# --- Recalcul automatique quand le barème change ------------------------------
+
+def _base_avec_offre(version):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.database import Base
+    from app.models import Offer, Profile
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, expire_on_commit=False)()
+    db.add(Profile(id=1, cv_text="cv", target_titles=["test manager"], location_keywords=["lyon"],
+                   contracts=["CDI"], scoring_version=version))
+    db.add(Offer(fingerprint="f", source="apec", source_id="1", title="Test Manager", company="ACME",
+                 location="Lyon", contract_type="CDI", description="CDI", score=1.0, final_score=1.0,
+                 ai_score=90.0, ai_reason="avis conservé", status="postulee"))
+    db.commit()
+    return db
+
+
+def test_un_bareme_plus_recent_fait_recalculer_les_offres_au_demarrage():
+    from app.models import Offer, Profile
+    from app.services.scoring import SCORING_VERSION
+    from app.services.seeding import ensure_profile
+
+    db = _base_avec_offre(SCORING_VERSION - 1)
+    ensure_profile(db)
+    offre = db.query(Offer).one()
+    assert offre.score > 50                                   # n'est plus le « 1.0 » périmé
+    assert offre.ai_score == 90.0 and offre.ai_reason == "avis conservé"
+    assert offre.status == "postulee"                         # jamais un statut
+    assert db.get(Profile, 1).scoring_version == SCORING_VERSION
+
+
+def test_un_bareme_a_jour_ne_recalcule_rien():
+    from app.models import Offer
+    from app.services.scoring import SCORING_VERSION
+    from app.services.seeding import ensure_profile, mettre_a_niveau_scores
+
+    db = _base_avec_offre(SCORING_VERSION)
+    ensure_profile(db)
+    assert db.query(Offer).one().score == 1.0
+    from app.models import Profile
+    assert mettre_a_niveau_scores(db, db.get(Profile, 1)) is None
+
+
+def test_un_profil_cree_par_le_seed_part_a_la_version_courante(tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.database import Base
+    from app.services.scoring import SCORING_VERSION
+    from app.services.seeding import ensure_profile
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, expire_on_commit=False)()
+    assert ensure_profile(db).scoring_version == SCORING_VERSION
