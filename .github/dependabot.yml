@@ -1,10 +1,18 @@
 version: 2
 updates:
-  # Backend Python : requirements-lock.txt (voir CLAUDE.md pour la régénérer).
+  # Backend Python. ATTENTION : Dependabot ne met à jour QUE requirements-lock.txt,
+  # jamais requirements-dev-lock.txt (celui que la CI installe). Ses PR sont donc
+  # un SIGNAL, pas un correctif : tests/test_verrous.py les fait échouer tant que
+  # les deux verrous ne sont pas régénérés ensemble (commandes dans CLAUDE.md).
+  # Une seule PR groupée par mois, pour un seul geste de régénération.
   - package-ecosystem: "pip"
     directory: "/backend"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    groups:
+      python:
+        patterns:
+          - "*"
     labels:
       - "dette"
 
@@ -24,7 +32,15 @@ updates:
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    ignore:
+      # Python reste en 3.11 : les verrous et leurs empreintes sont générés pour
+      # cette version (CLAUDE.md). En changer est une migration, pas un « bump ».
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Node : seulement les versions LTS (paires). 23, 25, 27… vivent six mois.
+      - dependency-name: "node"
+        versions: ["23.x", "25.x", "27.x", "29.x"]
     labels:
       - "dette"
 
