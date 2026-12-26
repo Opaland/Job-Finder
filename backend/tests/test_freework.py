@@ -151,9 +151,11 @@ def test_les_recherches_teletravail_n_ont_pas_de_lieu():
     assert all(r["remoteMode"] == ["full"] and "locationKeys" not in r for r in distance)
 
 
-def test_au_plus_cinq_requetes_regionales():
-    recherches = FreeWorkConnector.recherches({"search_queries": [f"q{i}" for i in range(9)]})
-    assert len([1 for libelle, _ in recherches if "Rhône" in libelle]) == 5
+def test_le_budget_de_requetes_regionales_est_celui_du_projet():
+    from app.connectors.base import REQUETES_MAX
+
+    recherches = FreeWorkConnector.recherches({"search_queries": [f"q{i}" for i in range(REQUETES_MAX + 3)]})
+    assert len([1 for libelle, _ in recherches if "Rhône" in libelle]) == REQUETES_MAX
 
 
 # --- Bout en bout avec le scoring --------------------------------------------

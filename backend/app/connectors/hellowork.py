@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 from ..services.textutils import normalize, teletravail_complet
 from .base import (
     Connector, ConnectorResult, RawOffer,
-    aucune_offre, dedupe_raw, profile_queries, resume_erreur,
+    aucune_offre, dedupe_raw, requetes_locales, requetes_teletravail, resume_erreur,
 )
 
 SEARCH_URL = "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={kw}&l={loc}"
@@ -255,13 +255,12 @@ class HelloWorkConnector(Connector):
         C'est ici que se joue la distinction entre le LIEU et le FILTRE
         télétravail — confondre les deux vidait deux recherches sur cinq.
         """
-        keywords = profile_queries(profile)
         return [
             (f"{kw} / Lyon", SEARCH_URL.format(kw=quote_plus(kw), loc=quote_plus("Lyon")))
-            for kw in keywords[:3]
+            for kw in requetes_locales(profile)
         ] + [
             (f"{kw} / télétravail complet", REMOTE_URL.format(kw=quote_plus(kw)))
-            for kw in keywords[:2]
+            for kw in requetes_teletravail(profile)
         ]
 
     def fetch(self, profile: dict) -> ConnectorResult:

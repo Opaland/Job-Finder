@@ -31,7 +31,8 @@ from bs4 import BeautifulSoup
 
 from .base import (
     Connector, ConnectorResult, RawOffer,
-    aucune_offre, dedupe_raw, parse_published, profile_queries, resume_erreur,
+    aucune_offre, dedupe_raw, parse_published, requetes_locales, requetes_teletravail,
+    resume_erreur,
 )
 
 SEARCH_URL = "https://www.free-work.com/api/job_postings"
@@ -127,19 +128,17 @@ class FreeWorkConnector(Connector):
 
         Fonction pure, donc vérifiable sans réseau ET sans client bouchonné.
         """
-        keywords = profile_queries(profile)
-
         def url(**params) -> str:
             return f"{SEARCH_URL}?{urlencode({**params, 'itemsPerPage': RESULTATS_PAR_REQUETE})}"
 
         return [
             (f"{kw} / Auvergne-Rhône-Alpes", url(searchKeywords=kw, locationKeys=REGION_LYON))
-            for kw in keywords[:5]
+            for kw in requetes_locales(profile)
         ] + [
             # Recherche nationale en télétravail complet : pas de lieu, c'est
             # volontaire. Les offres hors de France sont écartées à la lecture.
             (f"{kw} / télétravail complet", url(searchKeywords=kw, remoteMode="full"))
-            for kw in keywords[:2]
+            for kw in requetes_teletravail(profile)
         ]
 
     @staticmethod

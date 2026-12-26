@@ -22,3 +22,6 @@ frontend/dist-demo/
 
 # Session Claude Code du conteneur Docker (option AVEC_IA=1)
 claude/
+
+# Arbres de travail temporaires des agents Claude Code
+.claude/worktrees/

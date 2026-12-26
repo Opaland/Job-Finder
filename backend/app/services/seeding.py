@@ -7,15 +7,35 @@ import logging
 from sqlalchemy.orm import Session
 
 from ..config import SEED_DIR
+from ..connectors.base import ANCIENNES_REQUETES_PAR_DEFAUT, DEFAULT_QUERIES
 from ..models import Profile, local_now
 from .cv_parser import extract_skills
 
 logger = logging.getLogger("jobfinder.seed")
 
 
+def mettre_a_niveau_requetes(profile: Profile) -> bool:
+    """Remplace les anciennes requêtes par défaut par les nouvelles. Vrai si modifié.
+
+    Le seed a écrit les requêtes d'origine dans chaque base existante : changer
+    `DEFAULT_QUERIES` seul ne changerait donc rien pour une installation déjà
+    faite. On ne touche qu'à un profil dont la liste est EXACTEMENT celle
+    d'origine — la moindre personnalisation est un choix de l'utilisateur et
+    reste intacte. Idempotent : une fois mises à niveau, les requêtes ne
+    correspondent plus à l'ancienne liste.
+    """
+    if list(profile.search_queries or []) != ANCIENNES_REQUETES_PAR_DEFAUT:
+        return False
+    profile.search_queries = list(DEFAULT_QUERIES)
+    return True
+
+
 def ensure_profile(db: Session) -> Profile:
     profile = db.get(Profile, 1)
     if profile:
+        if mettre_a_niveau_requetes(profile):
+            db.commit()
+            logger.info("Requêtes de scan par défaut mises à niveau (intitulés français ajoutés)")
         return profile
 
     seed_path = SEED_DIR / "profile_seed.json"
