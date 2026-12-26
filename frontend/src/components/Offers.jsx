@@ -4,6 +4,7 @@ import { useToast } from '../App.jsx'
 import Chargement from './Chargement.jsx'
 import Comparateur from './Comparateur.jsx'
 import OfferDetail from './OfferDetail.jsx'
+import TriDuMatin from './TriDuMatin.jsx'
 
 function AddOfferModal({ onClose, onCreated }) {
   const [form, setForm] = useState({ url: '', title: '', company: '', location: '', raw_text: '' })
@@ -71,6 +72,7 @@ export default function Offers({ scanning }) {
   })
   const [selectedId, setSelectedId] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
+  const [showTri, setShowTri] = useState(false)
   const [loading, setLoading] = useState(false)
   const [recherches, setRecherches] = useState([])
   const [nomRecherche, setNomRecherche] = useState(null)
@@ -92,6 +94,8 @@ export default function Offers({ scanning }) {
       setLoading(false)
     }
   }, [filters, page, showToast])
+
+  const fermerTri = useCallback(() => { setShowTri(false); load() }, [load])
 
   const rejectEnMasse = async () => {
     const seuil = Number(rejectSeuil)
@@ -267,7 +271,11 @@ export default function Offers({ scanning }) {
             {recherches.map((r) => <option key={r.nom} value={r.nom}>{r.nom}</option>)}
           </select>
         )}
-        <button className="primary" onClick={() => setShowAdd(true)}>
+        <button className="primary" onClick={() => setShowTri(true)}
+          title="Passer les nouvelles offres en revue, une par une, une touche par décision">
+          ⚡ Trier les nouvelles
+        </button>
+        <button className="secondary" onClick={() => setShowAdd(true)}>
           + Ajouter une offre
         </button>
         <button
@@ -398,6 +406,7 @@ export default function Offers({ scanning }) {
         </div>
       )}
 
+      {showTri && <TriDuMatin onClose={fermerTri} />}
       {showAdd && (
         <AddOfferModal
           onClose={() => setShowAdd(false)}
