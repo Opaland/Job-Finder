@@ -68,7 +68,12 @@ CIBLES = {
     ),
     "diagnostic": (
         "app/services/diagnostic.py",
-        ["tests/test_diagnostic.py", "tests/test_scan_dedupe.py"],
+        # test_sources_router.py : c'est lui qui exerce sources_en_panne() (issue #76).
+        ["tests/test_diagnostic.py", "tests/test_scan_dedupe.py", "tests/test_sources_router.py"],
+    ),
+    "sauvegarde": (
+        "app/services/sauvegarde.py",
+        ["tests/test_sauvegarde_auto.py", "tests/test_restore.py"],
     ),
     "justificatif": ("app/services/justificatif.py", ["tests/test_justificatif.py"]),
     "marche": ("app/services/marche.py", ["tests/test_marche.py"]),

@@ -11,6 +11,10 @@ REM qui echoue a 07h25 ne laisse sinon qu'un code de sortie dans le
 REM Planificateur, y compris quand la cause est triviale.
 set "JOURNAL=%~dp0data\scan-quotidien.log"
 if not exist "%~dp0data" mkdir "%~dp0data"
+REM Rotation : au-dela de ~1 Mo, le journal devient scan-quotidien.log.1 (qui
+REM remplace le precedent) : jamais plus de ~2 Mo sur le disque, et toujours
+REM plusieurs mois d'historique sous la main.
+if exist "%JOURNAL%" for %%F in ("%JOURNAL%") do if %%~zF GTR 1048576 move /y "%JOURNAL%" "%JOURNAL%.1" >nul
 echo. >> "%JOURNAL%"
 echo ===== %DATE% %TIME% ===== >> "%JOURNAL%"
 

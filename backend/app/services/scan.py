@@ -370,8 +370,14 @@ def run_full_scan(db: Session, trigger: str, send_email: bool):
     Renvoie (ScanRun, Digest, email_envoyé).
     """
     from .digest import build_digest, send_digest_email
+    from .sauvegarde import sauvegarde_automatique
 
     run = run_scan(db, trigger=trigger)
+    # Sauvegarde du jour (au plus une par jour, ne lève jamais) : ici et pas
+    # dans le planificateur, pour que la tâche planifiée Windows (CLI), le
+    # scan quotidien de l'appli ouverte et le scan manuel en profitent tous —
+    # qui ne lance que des scans manuels a autant besoin d'être protégé.
+    sauvegarde_automatique(db)
     digest = build_digest(db)
     sent = send_digest_email(db, digest) if send_email else False
     return run, digest, sent

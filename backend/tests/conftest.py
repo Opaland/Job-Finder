@@ -37,6 +37,9 @@ def base_reelle_hors_de_portee(tmp_path, monkeypatch):
 
     chemin = tmp_path / "hors-de-portee.db"
     monkeypatch.setattr(settings, "db_path", str(chemin))
+    # Même raison pour les sauvegardes automatiques : `run_full_scan()` en
+    # écrit une, qui ne doit jamais atterrir dans le vrai `data/sauvegardes`.
+    monkeypatch.setattr(settings, "backup_dir", str(tmp_path / "sauvegardes-test"))
     moteur = create_engine(f"sqlite:///{chemin}")
     fabrique = sessionmaker(bind=moteur, autoflush=False, expire_on_commit=False)
 

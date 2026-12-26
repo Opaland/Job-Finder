@@ -170,7 +170,7 @@ export default function App() {
             />
           )}
 
-          {page === 'dashboard' && <Dashboard scanning={scanning} goToOffers={() => setPage('offers')} />}
+          {page === 'dashboard' && <Dashboard scanning={scanning} goToOffers={() => setPage('offers')} goToSources={() => setPage('sources')} />}
           {page === 'offers' && <Offers scanning={scanning} />}
           {page === 'kanban' && <Kanban scanning={scanning} />}
           {page === 'stats' && <Stats />}

@@ -126,3 +126,18 @@ def test_restauration_refusee_pendant_un_scan_en_cours(env, tmp_path, monkeypatc
     assert reponse.status_code == 409
     assert "scan" in reponse.json()["detail"].lower()
     assert env["path"].read_bytes() == avant, "la base courante ne doit pas être touchée"
+
+
+def test_seules_les_trois_copies_de_securite_les_plus_recentes_sont_gardees(env, tmp_path):
+    """Les copies de sécurité contiennent CV et lettres : pas d'accumulation sans fin."""
+    anciennes = [f"avant_restauration_2020-01-0{j}_120000.db" for j in range(1, 6)]
+    for nom in anciennes:
+        (env["path"].parent / nom).write_bytes(b"ancienne copie")
+    backup = tmp_path / "sauvegarde.db"
+    _make_backup(backup)
+    with backup.open("rb") as f:
+        resp = env["client"].post("/api/restore", files={"file": ("sauvegarde.db", f, "application/octet-stream")})
+    assert resp.status_code == 200
+    restantes = sorted(f.name for f in env["path"].parent.glob("avant_restauration_*.db"))
+    # La copie du jour + les deux plus récentes des anciennes.
+    assert restantes == [anciennes[3], anciennes[4], resp.json()["safety_copy"]]

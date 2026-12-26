@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # --- Base de données ---
     db_path: str = str(DATA_DIR / "jobfinder.db")
 
+    # --- Sauvegardes automatiques (une par jour, après le scan) ---
+    # Par défaut à côté de la base — donc sur le MÊME disque : pour survivre à
+    # une panne de disque, pointer un dossier synchronisé (OneDrive, NAS, clé).
+    # Chemin absolu, ou relatif à la racine du projet.
+    backup_dir: str = str(DATA_DIR / "sauvegardes")
+
     # --- France Travail (francetravail.io) ---
     ft_client_id: str = ""
     ft_client_secret: str = ""

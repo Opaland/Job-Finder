@@ -76,8 +76,11 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   test_justificatif.py), marche 91 % (91/100 — 9 mutants équivalents vérifiés à la
   main : limites de plausibilité salariale qui retombent de toute façon hors bornes
   dans les deux cas, `title`/`description` jamais `None` en pratique, `or 0` déjà
-  garanti ailleurs). Un survivant = une ligne cassable sans que rien ne le signale —
-  les huit modules du projet sont désormais mesurés, chaque survivant restant
+  garanti ailleurs), sauvegarde 90 % (47/52, ajouté le 26/12 avec la sauvegarde
+  automatique — 5 mutants équivalents vérifiés à la main : `delete=False` et quatre
+  `unlink(missing_ok=True)` sur des fichiers qui existent toujours à cet endroit, ou
+  dont l'erreur est de toute façon absorbée par le `except OSError` voisin). Un survivant = une ligne cassable sans que rien ne le signale —
+  les neuf modules du projet sont désormais mesurés, chaque survivant restant
   documenté comme équivalent (preuve à la main, pas une excuse).
 - Skills projet : `/verif` (vérification + correction jusqu'au vert), `/revue` (agent
   `revue-jobfinder` + revue IA, applique les correctifs), `/smoke` (test navigateur réel).
@@ -132,6 +135,16 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
   (connectors/base.py) fige les réponses réelles pour en faire des fixtures.
 - `backend/app/services/diagnostic.py` — « que renvoie vraiment chaque source ? ». Détecte la
   source qui *réussit à vide* (champ manquant sur toutes les offres), invisible pendant un scan.
+- `backend/app/services/sauvegarde.py` — sauvegarde/restauration. `sauvegarde_automatique()` est
+  appelée par `run_full_scan()` après chaque scan réussi : au plus une par jour, dans
+  `settings.backup_dir` (défaut `data/sauvegardes`, `BACKUP_DIR` du .env), vérifiée
+  (`PRAGMA integrity_check`) AVANT la rotation (7 quotidiennes + 1/semaine sur 8 semaines,
+  fonction pure `sauvegardes_a_garder()`). Elle ne lève jamais (échec → journal d'activité, type
+  `sauvegarde`, relu par `etat_sauvegardes()` pour l'alerte de l'onglet Sources) et la rotation ne
+  touche que les fichiers au motif strict `MOTIF_AUTO`.
+- `sources_en_panne()` (services/diagnostic.py) — panne durable = 3 scans terminés consécutifs en
+  échec (erreurs et 0 offre) d'une source activée ; exposée par `/api/sources` (`en_panne`) et par
+  la clé `sources_en_panne` du digest (tableau de bord + email).
 - `backend/app/services/scoring.py` — score 0-100 déterministe et expliqué (breakdown en
   français). Toute modification doit passer par `rescore_offer()` (services/scan.py), utilisé par
   le scan, le recalcul global et l'enrichissement.

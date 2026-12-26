@@ -30,7 +30,12 @@ services:
       - .env
     volumes:
       # Base SQLite + CV importés : à sauvegarder avec Hyper Backup.
+      # Les sauvegardes automatiques quotidiennes y sont aussi (data/sauvegardes).
       - ./data:/app/data
+      # Pour les ranger sur un AUTRE volume/disque du NAS (sinon elles meurent
+      # avec le disque de la base) : décommenter, adapter le chemin de gauche,
+      # et mettre BACKUP_DIR=/sauvegardes dans .env.
+      # - /volume2/sauvegardes/job-finder:/sauvegardes
       # Décommenter UNIQUEMENT avec AVEC_IA=1 : garde l'authentification
       # Claude Code entre les redémarrages du conteneur.
       # - ./claude:/root/.claude
