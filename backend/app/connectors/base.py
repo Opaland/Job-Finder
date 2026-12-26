@@ -310,6 +310,11 @@ class Connector:
     name = "base"
     label = "Base"
     needs_key = False
+    # Vrai si la source ne livre qu'un extrait ET que la page publique de
+    # l'offre porte l'annonce entière, lisible sans navigateur : le scan va
+    # alors la chercher (services/scan.py, `enrichir_offres_courtes`). Faux
+    # pour l'APEC, dont la page de détail ne rend que son bandeau de cookies.
+    description_sur_la_page = False
 
     def is_configured(self) -> bool:
         return True

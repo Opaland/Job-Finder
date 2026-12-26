@@ -133,6 +133,9 @@ class HelloWorkConnector(Connector):
     name = "hellowork"
     label = "HelloWork"
     needs_key = False
+    # La page de résultats ne porte AUCUNE description (20 caractères de faits
+    # de carte) ; la page de l'annonce, elle, est du HTML complet.
+    description_sur_la_page = True
 
     @staticmethod
     def _carte(lien):
