@@ -20,8 +20,8 @@ from ..models import (
     local_now,
 )
 from ..services.sauvegarde import SauvegardeInvalide, creer_sauvegarde, restaurer
-from ..services.scan import scan_status
 from ..services.textutils import parse_iso_dt
+from ..services.verrou import verrou_scan
 
 router = APIRouter(prefix="/api", tags=["statistiques"])
 
@@ -221,12 +221,19 @@ def backup():
 
 @router.post("/restore")
 async def restore(file: UploadFile):
-    """Remplace la base par une sauvegarde téléversée (copie de sécurité créée avant)."""
-    if scan_status().get("running"):
-        raise HTTPException(409, "Un scan est en cours : attends qu'il se termine avant de restaurer.")
+    """Remplace la base par une sauvegarde téléversée (copie de sécurité créée avant).
 
+    Prend le verrou inter-processus du scan (`verrou_scan`, pas l'état mémoire
+    du seul processus web) pour toute la durée de l'opération : la tâche
+    planifiée tourne dans un autre processus, que l'état mémoire d'uvicorn ne
+    voit jamais, et une restauration pendant son scan remplacerait la base
+    sous ses pieds.
+    """
     content = await file.read()
     try:
-        return restaurer(content, Path(settings.db_path))
+        with verrou_scan():
+            return restaurer(content, Path(settings.db_path))
+    except RuntimeError:
+        raise HTTPException(409, "Un scan est en cours : attends qu'il se termine avant de restaurer.")
     except SauvegardeInvalide as exc:
         raise HTTPException(400, str(exc))

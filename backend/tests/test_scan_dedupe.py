@@ -806,3 +806,158 @@ def test_source_desactivee_ne_fausse_pas_le_balayage_hors_ligne(db, monkeypatch)
     assert db.query(Offer).one().still_online is True, (
         "une source désactivée n'a rien balayé : elle ne doit jamais rendre une offre hors-ligne"
     )
+
+
+# --- Descriptions complètes récupérées au scan --------------------------------
+
+from app.services.scan import ENRICHISSEMENT_ECHECS_MAX, enrichir_offres_courtes  # noqa: E402
+
+ANNONCE = (
+    "Test Manager confirmé pour piloter la stratégie de test d'un éditeur lyonnais. "
+    "Selenium, Jira, automatisation, management d'une équipe de 8 testeurs. " * 4
+)
+
+
+def _courte(db, n, **champs):
+    base = dict(
+        fingerprint=f"fp{n}", source="hellowork", source_id=str(n), title="Test Manager H/F",
+        company=f"Société {n}", location="Lyon - 69", description="CDI · Lyon - 69",
+        url=f"https://exemple.invalid/offre/{n}", contract_type="CDI",
+        score=60.0, final_score=60.0, status="nouvelle",
+    )
+    base.update(champs)
+    offre = Offer(**base)
+    db.add(offre)
+    db.commit()
+    return offre
+
+
+def _enrichir(db, recuperer, sources=frozenset({"hellowork"})):
+    profil = profile_to_dict(db.get(Profile, 1))
+    return enrichir_offres_courtes(db, profil, sources=set(sources), recuperer=recuperer, pause=0)
+
+
+def test_une_offre_courte_bien_notee_recoit_sa_description_complete(db):
+    offre = _courte(db, 1, ai_score=40.0, ai_reason="avis sur l'extrait")
+    avant = offre.score
+    bilan = _enrichir(db, lambda url: ANNONCE)
+    assert bilan == {"tentees": 1, "enrichies": 1, "interrompu": False}
+    assert offre.description == ANNONCE
+    assert offre.enrichment_tried_at is not None
+    # L'avis IA portait sur l'extrait : remis à zéro, et le score recalculé.
+    assert offre.ai_score is None and offre.ai_reason == ""
+    assert offre.score != avant or offre.score_breakdown
+    assert offre.final_score == offre.score
+    assert offre.status == "nouvelle"          # jamais un statut
+
+
+def test_l_enrichissement_ne_vise_que_les_sources_qui_le_declarent(db):
+    apec = _courte(db, 1, source="apec")
+    appels = []
+    bilan = _enrichir(db, lambda url: appels.append(url) or ANNONCE)
+    assert appels == [] and bilan["tentees"] == 0
+    assert apec.description == "CDI · Lyon - 69" and apec.enrichment_tried_at is None
+
+
+def test_seul_hellowork_declare_sa_page_lisible():
+    from app.connectors import ALL_CONNECTORS
+
+    assert [c.name for c in ALL_CONNECTORS if c.description_sur_la_page] == ["hellowork"]
+
+
+@pytest.mark.parametrize("champs", [
+    {"status": "fermee"}, {"status": "refusee"},
+    {"still_online": False},
+    {"score": 34.9},
+    {"description": "x" * 300},
+    {"url": ""},
+])
+def test_offres_que_l_enrichissement_laisse_tranquilles(db, champs):
+    _courte(db, 1, **champs)
+    appels = []
+    _enrichir(db, lambda url: appels.append(url) or ANNONCE)
+    assert appels == []
+
+
+def test_bornes_incluses_de_l_enrichissement(db):
+    """Score pile au seuil et description à un caractère du seuil : enrichies."""
+    _courte(db, 1, score=35.0, description="x" * 299)
+    assert _enrichir(db, lambda url: ANNONCE)["enrichies"] == 1
+
+
+def test_une_seule_tentative_automatique_par_offre(db):
+    offre = _courte(db, 1)
+    appels = []
+    illisible = lambda url: appels.append(url)          # noqa: E731 — renvoie None
+    assert _enrichir(db, illisible) == {"tentees": 1, "enrichies": 0, "interrompu": False}
+    assert offre.enrichment_tried_at is not None
+    _enrichir(db, illisible)
+    assert len(appels) == 1                             # pas relue au scan suivant
+    assert offre.description == "CDI · Lyon - 69"
+
+
+def test_un_texte_plus_court_que_l_extrait_ne_remplace_rien(db):
+    offre = _courte(db, 1, description="x" * 200, ai_score=70.0)
+    _enrichir(db, lambda url: "y" * 200)
+    assert offre.description == "x" * 200 and offre.ai_score == 70.0
+
+
+def test_les_mieux_notees_d_abord_et_pas_plus_que_le_budget(db, monkeypatch):
+    monkeypatch.setattr(scan_module.settings, "enrich_max_per_scan", 2)
+    _courte(db, 1, score=50.0)
+    _courte(db, 2, score=90.0)
+    _courte(db, 3, score=70.0)
+    appels = []
+    bilan = _enrichir(db, lambda url: appels.append(url) or ANNONCE)
+    assert appels == ["https://exemple.invalid/offre/2", "https://exemple.invalid/offre/3"]
+    assert bilan["tentees"] == 2
+
+
+def test_budget_a_zero_desactive_l_enrichissement(db, monkeypatch):
+    monkeypatch.setattr(scan_module.settings, "enrich_max_per_scan", 0)
+    _courte(db, 1)
+    appels = []
+    assert _enrichir(db, lambda url: appels.append(url) or ANNONCE)["tentees"] == 0
+    assert appels == []
+
+
+def test_trois_refus_d_affilee_arretent_tout_sans_condamner_les_offres(db):
+    """Un blocage anti-robot n'est pas trois annonces illisibles : on s'arrête,
+    et ces offres restent candidates au prochain scan."""
+    offres = [_courte(db, n, score=90.0 - n) for n in range(1, 6)]
+    appels = []
+    bilan = _enrichir(db, lambda url: appels.append(url))
+    assert len(appels) == ENRICHISSEMENT_ECHECS_MAX
+    assert bilan == {"tentees": 0, "enrichies": 0, "interrompu": True}
+    assert all(o.enrichment_tried_at is None for o in offres)
+
+
+def test_un_succes_remet_le_compteur_de_refus_a_zero(db):
+    offres = [_courte(db, n, score=90.0 - n) for n in range(1, 6)]
+    reponses = iter([None, None, ANNONCE, None, None])
+    bilan = _enrichir(db, lambda url: next(reponses))
+    assert bilan == {"tentees": 5, "enrichies": 1, "interrompu": False}
+    assert all(o.enrichment_tried_at is not None for o in offres)
+
+
+def test_le_scan_enrichit_puis_le_dit_dans_ses_statistiques(db, monkeypatch):
+    class HelloWorkFactice(FakeConnector):
+        name = "hellowork"
+        label = "HelloWork"
+        description_sur_la_page = True
+
+    courte = _offer()
+    courte.source, courte.description = "hellowork", "CDI · Lyon - 69"
+    monkeypatch.setattr(scan_module, "ALL_CONNECTORS", [HelloWorkFactice([courte])])
+    monkeypatch.setattr(scan_module, "fetch_full_description", lambda url: ANNONCE)
+    monkeypatch.setattr(scan_module, "ENRICHISSEMENT_PAUSE_SECONDES", 0)
+    run = run_scan(db)
+    assert run.source_stats["_enrichissement"] == {
+        "label": "Descriptions complétées", "tentees": 1, "enrichies": 1, "interrompu": False,
+    }
+    assert db.query(Offer).one().description == ANNONCE
+
+
+def test_un_scan_sans_rien_a_enrichir_n_ajoute_aucune_statistique(db, monkeypatch):
+    monkeypatch.setattr(scan_module, "ALL_CONNECTORS", [FakeConnector([_offer()])])
+    assert "_enrichissement" not in run_scan(db).source_stats

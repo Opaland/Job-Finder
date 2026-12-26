@@ -32,7 +32,7 @@ export default function EntretiensOffre({ offer, onOfferChange }) {
             {e.compte_rendu ? 'Voir le compte-rendu' : 'Compte-rendu'}
           </button>
           <button
-            className="fav" title="Supprimer cet entretien" style={{ fontSize: 14 }}
+            className="fav" title="Supprimer cet entretien" aria-label="Supprimer cet entretien" style={{ fontSize: 14 }}
             onClick={async () => {
               // La suppression emporte le compte-rendu de l'entretien avec elle.
               if (!window.confirm("Supprimer cet entretien et son compte-rendu ?")) return

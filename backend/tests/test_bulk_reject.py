@@ -27,6 +27,28 @@ def test_ne_retouche_jamais_une_offre_deja_close(client, db):
     assert db.query(Offer).filter_by(source_id="3").one().status == "refusee"
 
 
+def test_ne_ferme_jamais_une_candidature_engagee(client, db):
+    """Une offre en entretien ou déjà postulée n'est pas « jamais triée » :
+    l'outil doit la laisser intacte même si son score retombe sous le seuil."""
+    _offre(db, "entretien", 10.0, status="entretien")
+    _offre(db, "postulee", 10.0, status="postulee")
+    _offre(db, "relancee", 10.0, status="relancee")
+    resp = client.post("/api/offers/bulk-reject", params={"max_score": 100})
+    assert resp.json() == {"rejected": 0}
+    assert db.query(Offer).filter_by(source_id="entretien").one().status == "entretien"
+    assert db.query(Offer).filter_by(source_id="postulee").one().status == "postulee"
+    assert db.query(Offer).filter_by(source_id="relancee").one().status == "relancee"
+
+
+def test_ne_ferme_jamais_une_candidature_engagee_meme_si_status_le_demande(client, db):
+    """Même si l'appelant filtre explicitement sur status=entretien, le
+    périmètre reste borné aux offres jamais triées (défense en profondeur)."""
+    _offre(db, "entretien-filtre", 10.0, status="entretien")
+    resp = client.post("/api/offers/bulk-reject", params={"max_score": 100, "status": "entretien"})
+    assert resp.json() == {"rejected": 0}
+    assert db.query(Offer).filter_by(source_id="entretien-filtre").one().status == "entretien"
+
+
 def test_respecte_les_filtres_comme_la_liste(client, db):
     _offre(db, "4", 20.0, source="apec")
     _offre(db, "5", 20.0, source="hellowork")
