@@ -162,6 +162,26 @@ chaque jour.
 - [x] **Sprint 40** : durcissement, revue globale, documentation et démo à jour,
   release v3.0.
 
+## V3.3 — Le virage « marché caché » ✅ (27/12/2026)
+
+Audit du `recruteur-lyonnais` et de l'`avocat-de-cedric` : l'application
+classait bien les annonces, mais une recherche de Test Manager senior se gagne
+surtout hors annonces, et le score récompensait la longueur des descriptions.
+
+- [x] Score recalibré (extraits non pénalisés, intitulés français, géographie
+  par département), barème versionné et recalcul automatique.
+- [x] Module **Pistes** : réseau, cabinets, candidatures spontanées, relances.
+- [x] Septième source : Free-Work. Requêtes par défaut élargies (8).
+- [x] Descriptions HelloWork complétées pendant le scan.
+- [x] Digest fiabilisé (offres disparues, relances bornées, entretiens dans
+  l'email, rappel de la veille par la tâche planifiée).
+- [x] Sauvegarde automatique quotidienne, alerte de source en panne durable.
+- [x] Tri du matin au clavier, agenda `.ics`, tableau de bord qui ouvre la fiche.
+
+Pistes suivantes, non engagées : motif de clôture d'une offre, vue « en attente
+de réponse », navigation allégée (Marché dans Statistiques, Journal dans
+Réglages), import d'une liste d'entreprises cibles.
+
 ### Réserve (non planifié)
 
 - Connecteurs supplémentaires (jobboards spécialisés QA) — nécessite de

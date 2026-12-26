@@ -47,8 +47,11 @@ Tout est modifiable dans l'onglet **Profil & CV**.
 
 | Fonction | Détail |
 |---|---|
-| **Scan multi-sites** | France Travail, Adzuna, JSearch (LinkedIn/Indeed via Google for Jobs), Welcome to the Jungle, APEC, HelloWork — état réel de chacune en §3.4 et §10 |
-| **Classement 0-100** | Adéquation du titre (40), compétences du CV citées (25), séniorité (10), localisation Lyon/remote (15), contrat (5), secteur connu (5). Postes hors QA plafonnés à 20, juniors/stages à 30 |
+| **Scan multi-sites** | France Travail, Adzuna, JSearch (LinkedIn/Indeed via Google for Jobs), Welcome to the Jungle, APEC, HelloWork, Free-Work — état réel de chacune en §3.4 et §10 |
+| **Classement 0-100** | Adéquation du titre (40), compétences du CV citées (25), séniorité (10), localisation Lyon/remote (15), contrat (5), secteur connu (5). Postes hors QA plafonnés à 20, juniors/stages à 30. Quand la source ne donne qu'un extrait (moins de 400 caractères), les compétences ne sont pas notées et les autres critères sont repondérés : une annonce n'est plus pénalisée parce que le site la tronque. Après un changement de barème, les offres déjà en base sont recalculées toutes seules au démarrage |
+| **Tri du matin** | Bouton « ⚡ Trier les nouvelles » : les offres jamais ouvertes défilent une à une, une touche par décision (P à postuler, V vue, X écarter, Z annuler) |
+| **Pistes (marché caché)** | Onglet dédié au réseau, aux cabinets et aux candidatures spontanées : qui contacter, qui relancer (10 jours), quel cabinet reprendre (75 jours). Les pistes à traiter apparaissent dans le point du jour et dans le justificatif France Travail |
+| **Agenda** | « 📅 Mettre dans mon agenda » : entretiens et actions datées (offres et pistes) dans un fichier `.ics` pour Google Agenda, Outlook ou le téléphone |
 | **Affinage IA** | Ta session locale Claude Code donne un avis (0-100 + justification) sur les meilleures offres ; le score final est la moyenne règles/IA |
 | **« Pourquoi ce score ? »** | Chaque offre affiche le détail de son score, critère par critère |
 | **Dédoublonnage** | Une même offre vue sur deux sites = une seule fiche (les autres sources sont listées dessus) |
@@ -58,7 +61,7 @@ Tout est modifiable dans l'onglet **Profil & CV**.
 | **Préparation d'entretien** | Fiche générée par Claude : pitch, points forts face à l'annonce, questions probables, vigilances, questions à poser |
 | **Pipeline Kanban** | Colonnes par statut, cartes en glisser-déposer |
 | **Statistiques** | KPI, activité 30 jours, pipeline, sources, distribution des scores, réactivité des entreprises (délais de réponse) |
-| **Pépites & objectif** | Offres score ≥ 80 mises en avant partout ; objectif de candidatures hebdomadaire avec jauge. *Seuil abaissé de 85 à 80 (§10) : le marché QA lyonnais réel plafonne de fait autour de 78-82.* |
+| **Pépites & objectif** | Offres score ≥ 80 **confirmé** (annonce complète ou avis de l'IA — le score d'un simple extrait ne suffit pas) mises en avant partout ; objectif de candidatures hebdomadaire avec jauge. *Seuil abaissé de 85 à 80 (§10) : le marché QA lyonnais réel plafonne de fait autour de 78-82.* |
 | **Personnalisation** | Pondérations du score réglables, requêtes de scan configurables, mode sombre |
 | **Données** | Enrichissement de description depuis le site d'origine, export Excel du suivi, **sauvegarde automatique quotidienne** (§5.1) et restauration de la base en un clic, migration automatique du schéma |
 | **Notes & favoris** | Notes libres, favoris ★, historique des statuts par offre |
@@ -136,6 +139,14 @@ Algolia dont la clé publique a changé, et le site ne l'expose plus dans ses pa
 « F12 → Réseau → copier `x-algolia-api-key` » ne donne plus rien. Si tu récupères une clé valide par
 un autre moyen, elle se colle dans `.env` (`WTTJ_ALGOLIA_API_KEY=`) et le connecteur repart sans autre
 changement. En attendant, la source remonte un échec explicite et n'empêche rien.
+
+**Free-Work — opérationnelle, sans clé** (jobboard tech/IT, ex-Freelance-info + Carrière-info). Recherche
+sur la région Auvergne-Rhône-Alpes et sur le télétravail complet en France ; les annonces arrivent
+entières (description, profil recherché, compétences), avec salaire ou TJM. Beaucoup de missions
+freelance : le critère « contrat » du score fait le tri.
+
+Une source qui échoue **trois scans de suite** est signalée en rouge sur le tableau de bord et dans
+l'email du matin, avec le conseil adapté (désactiver, vérifier la clé).
 
 En cas de panne durable d'APEC ou HelloWork, demande à Claude Code de mettre à jour le connecteur
 (`backend/app/connectors/apec.py` ou `hellowork.py`) : les tests réels (§8) montrent précisément ce

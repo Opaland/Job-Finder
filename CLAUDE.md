@@ -104,7 +104,8 @@ l'image (défaut), les routes IA renvoient leur 503 français et le scan saute l
   `ergonome-de-l-interface` (parcours, états vides, accessibilité, mobile),
   `exploitant-de-la-machine` (démarrage, tâche planifiée, sauvegardes, pannes silencieuses),
   `recruteur-lyonnais` (le seul qui juge la raison d'être : est-ce que ça aide vraiment à
-  décrocher le poste ?). **Coûteux** (8 agents en parallèle, ~100k tokens chacun) : réservé à
+  décrocher le poste ?). Hors panel, à lancer seul : `chasseur-de-tetes` (juge le marché
+  caché et le module Pistes). **Coûteux** (8 agents en parallèle, ~100k tokens chacun) : réservé à
   un audit explicitement demandé comme global/complet, pas le réflexe par défaut pour vérifier
   un point précis — voir « Discipline de consommation » ci-dessous.
 - Les règles détaillées vivent dans `.claude/rules/` (backend, frontend, qualité) : helpers
@@ -137,7 +138,7 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
 ## Architecture
 
 - `backend/app/connectors/` — un fichier par site d'emploi (France Travail, Adzuna, JSearch,
-  WTTJ, APEC, HelloWork). **État réel au dernier relevé** : APEC (~181 offres) et HelloWork
+  WTTJ, APEC, HelloWork, Free-Work). **État réel au dernier relevé** : Free-Work répond sans clé (API JSON publique, annonces entières) ; APEC (~181 offres) et HelloWork
   (~57) répondent sans clé ; WTTJ est en panne (403, clé Algolia publique invalide et plus
   exposée par le site) ; les trois autres attendent leurs clés dans `.env`. L'APEC tronque
   ses descriptions à 283 caractères et refuse la page de détail (401) — ce n'est pas un bug
@@ -160,6 +161,10 @@ Un usage mal réparti épuise ce quota avant la fin de la semaine.
 - `backend/app/services/scoring.py` — score 0-100 déterministe et expliqué (breakdown en
   français). Toute modification doit passer par `rescore_offer()` (services/scan.py), utilisé par
   le scan, le recalcul global et l'enrichissement.
+  `SCORING_VERSION` (scoring.py) est à **incrémenter à chaque changement qui modifie les
+  scores** : au démarrage suivant, `mettre_a_niveau_scores()` (seeding.py) recalcule toutes
+  les offres en base. Une pépite (`digest.gems`, `estPepite` côté front) = score ≥
+  `GEM_SCORE` ET score confirmé (annonce ≥ 400 caractères ou avis IA).
 - `backend/app/services/claude_ai.py` — IA via la CLI locale `claude` (session Claude Code de
   l'utilisateur, AUCUNE clé API Anthropic). Toujours prévoir le fallback CLI absente.
 - `backend/app/services/rappels.py` — rappel de la veille (entretiens/actions de demain). Deux
