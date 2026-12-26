@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, formatDate, GEM_SCORE, scoreColor, SOURCE_LABELS, STATUS_LABELS } from '../api.js'
+import { api, DEMO, downloadFile, formatDate, GEM_SCORE, scoreColor, SOURCE_LABELS, STATUS_LABELS } from '../api.js'
 import { useToast } from '../App.jsx'
 import Chargement from './Chargement.jsx'
 
@@ -153,6 +153,19 @@ export default function Dashboard({ scanning, goToOffers }) {
       {p.interviews?.length > 0 && (
         <div className="card" style={{ borderColor: '#aceebb' }}>
           <h2 style={{ color: '#1a7f37' }}>🗣️ Prochains entretiens ({p.interviews.length})</h2>
+          <button
+            className="secondary" style={{ float: 'right', marginTop: -34 }}
+            title="Télécharge un fichier .ics (entretiens et actions datées) à ouvrir dans ton agenda : Google, Outlook, téléphone"
+            onClick={() => {
+              if (DEMO) {
+                showToast("Export agenda disponible uniquement dans l'application locale (démo en ligne).", true)
+                return
+              }
+              downloadFile('/api/exports/agenda.ics')
+            }}
+          >
+            📅 Mettre dans mon agenda
+          </button>
           <table className="simple">
             <tbody>
               {p.interviews.map((e, i) => (
